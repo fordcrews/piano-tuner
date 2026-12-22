@@ -115,6 +115,56 @@
   .cal-status { flex:1; min-width:220px; font-size:16px; }
   .cal-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   #calChart { width:100%; height:220px; display:block; background:#0b0d11; border-radius:8px; margin-top:10px; }
+
+  #walkBtn.on { background:#1f4f8f; border-color:var(--accent); }
+  #walkPanel { margin-top:12px; border-color:#2f5f9f; }
+  .wk-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+  .wk-head h2 { margin:0; font-size:18px; }
+  .wk-pass { font-size:13px; padding:3px 10px; border-radius:999px; background:#1f4f8f; border:1px solid var(--accent); }
+  .wk-explain { color:var(--muted); font-size:13.5px; line-height:1.5; margin:0 0 10px; }
+  .wk-explain summary { cursor:pointer; color:var(--text); font-weight:600; }
+  .wk-stages { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .wk-stage { border:1px solid var(--line); border-radius:8px; padding:5px 9px; background:var(--panel2); font-size:12.5px; color:var(--muted); }
+  .wk-stage b { color:var(--text); }
+  .wk-stage.cur { border-color:var(--accent); color:var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
+  .wk-stage.done { background:#173d27; border-color:#2fd36b; }
+  .wk-now { display:grid; grid-template-columns: auto 1fr; gap:8px 20px; align-items:center; background:var(--panel2); border-radius:10px; padding:12px 14px; }
+  .wk-target { text-align:center; min-width:150px; }
+  .wk-target .lbl { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.6px; }
+  #wkNote { font-size:76px; font-weight:800; line-height:1; letter-spacing:-2px; }
+  #wkNote sup { font-size:34px; top:-.75em; }
+  #wkKey { color:var(--muted); font-size:14px; margin-top:4px; }
+  .wk-instr { font-size:17px; line-height:1.45; }
+  .wk-instr b { color:#fff; }
+  .wk-mute { display:inline-block; margin-top:6px; padding:4px 10px; border-radius:8px; font-size:14px; font-weight:600; }
+  .wk-mute.mid { background:#4a3a12; border:1px solid var(--amber); color:#ffd978; }
+  .wk-mute.all { background:#173d27; border:1px solid var(--green); color:#9ff0bc; }
+  #wkLive { margin-top:6px; font-size:15px; color:var(--muted); }
+  #wkLive b { font-variant-numeric: tabular-nums; }
+  .wk-hold { height:8px; background:#0b0d11; border:1px solid var(--line); border-radius:6px; overflow:hidden; margin-top:6px; }
+  .wk-hold > div { height:100%; width:0; background:var(--green); }
+  .wk-nav { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+  .wk-nav button { min-width:92px; }
+  .wk-prog { display:flex; align-items:center; gap:10px; margin-top:10px; font-size:13.5px; color:var(--muted); flex-wrap:wrap; }
+  .wk-prog .progress { flex:1; min-width:120px; }
+  .wk-prog b { color:var(--text); font-variant-numeric: tabular-nums; }
+  .wk-opts { display:flex; gap:8px 16px; flex-wrap:wrap; align-items:center; margin-top:8px; }
+  #wkStrip { display:flex; gap:3px; overflow-x:auto; margin-top:10px; padding-bottom:4px; -webkit-overflow-scrolling:touch; }
+  .wk-chip { flex:0 0 auto; min-width:40px; text-align:center; font-size:11px; padding:4px 3px; border-radius:6px; border:1px solid var(--line); background:var(--panel2); color:var(--muted); cursor:pointer; }
+  .wk-chip.done { background:#173d27; border-color:#2a8f4f; color:#c9f5d8; }
+  .wk-chip.skip { background:#3d2f17; border-color:#8f6f2a; color:#f5dfa9; }
+  .wk-chip.cur { border-color:var(--accent); color:#fff; box-shadow: inset 0 0 0 1px var(--accent); background:#1f4f8f; }
+  .wk-chip small { display:block; font-size:9px; opacity:.8; }
+  .wk.walkdone, .bk.walkdone { background:#b9ecc9; } .bk.walkdone { background:#1d6b3a; }
+  .wk.walkskip, .bk.walkskip { background:#f3dfa6; } .bk.walkskip { background:#6b5520; }
+  @media (max-width: 600px) {
+    .wk-now { grid-template-columns: 1fr; text-align:center; gap:6px; }
+    #wkNote { font-size:64px; }
+    .wk-instr { font-size:16px; }
+    .wk-nav { display:grid; grid-template-columns: repeat(3, 1fr); }
+    .wk-nav button { min-width:0; padding:8px 4px; }
+    #walkBtn { width:100%; }
+  }
 </style>
 </head>
 <body>
@@ -136,6 +186,7 @@
       <option value="et">Equal temperament</option>
     </select>
   </label>
+  <button id="walkBtn" title="Guided tuning: walks you through the whole piano in a technician's order">🧭 Guided tuning</button>
   <button id="calBtn" title="Measure your piano's inharmonicity and build a custom stretch curve">🎚 Calibrate My Piano</button>
   <label class="ctl">A4
     <input id="a4" type="number" min="430" max="450" step="0.1" value="440.0" style="width:76px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px"> Hz
@@ -197,6 +248,66 @@
     </div>
   </section>
 </div>
+
+
+<section class="panel" id="walkPanel" hidden>
+  <div class="wk-head">
+    <h2>🧭 Guided tuning</h2>
+    <span class="wk-pass" id="wkPass">Pass 1 · Tuning</span>
+    <div class="spacer"></div>
+    <button id="wkClose">Exit guided tuning</button>
+  </div>
+  <details class="wk-explain" id="wkExplain">
+    <summary>Why this order (instead of all A’s, then all C’s)?</summary>
+    Tuning all A’s first doesn’t help, because the A’s aren’t checked against each other by the intervals a tuner listens to.
+    A technician starts in the middle: <b>1)</b> set <b>A4</b> to pitch, <b>2)</b> lay the <b>temperament</b> from F3 to F4 by fourths and fifths
+    (A3, E4, B3, F♯3, C♯4, G♯3, D♯4, A♯3, F4, F3, C4, G3, D4), tuning only the <b>middle string</b> of each note with the other strings muted,
+    <b>3)</b> unmute and tune the unisons of those notes, <b>4)</b> go up through the <b>treble</b> by octaves, then <b>5)</b> down through the <b>bass</b> by octaves.
+    Every note is set against a note that is already tuned, and the middle of the piano, which anchors everything else, is finished first.
+    Pulling one string changes the tension on the bridge and soundboard a little, so nearby strings can move. That is why a
+    <b>check pass</b> follows: it revisits A4 and the temperament, plus any note that was far off and its neighbours.
+    A <b>second full pass</b> is offered if anything still moved. Go slowly and don’t over-pull pins; a piano that is far off pitch is best raised to pitch in a separate first pass.
+  </details>
+  <div class="wk-stages" id="wkStages"></div>
+  <div class="wk-now">
+    <div class="wk-target">
+      <div class="lbl">Tune this key</div>
+      <div id="wkNote">A<sup>4</sup></div>
+      <div id="wkKey">key #49</div>
+    </div>
+    <div>
+      <div class="wk-instr" id="wkInstr"></div>
+      <div><span class="wk-mute mid" id="wkMute"></span></div>
+      <div id="wkLive">Press “Start microphone”, then play the key shown.</div>
+      <div class="wk-hold"><div id="wkHold"></div></div>
+    </div>
+  </div>
+  <div class="wk-nav">
+    <button id="wkBack">◂ Back</button>
+    <button id="wkNext" class="primary">Next ▸</button>
+    <button id="wkSkip">Skip ▸</button>
+    <button id="wkRedo">↻ Redo this key</button>
+    <button id="wkTone">▶ Hear target</button>
+  </div>
+  <div class="wk-prog">
+    <b id="wkProgText">Step 1 / 102</b>
+    <div class="progress"><div id="wkProgBar"></div></div>
+    <span id="wkCounts"></span>
+  </div>
+  <div class="wk-opts">
+    <label class="ctl"><input type="checkbox" id="wkAuto" checked> Auto-advance when in tune</label>
+    <label class="ctl">In tune within
+      <select id="wkTol"><option value="1">±1.0 ¢</option><option value="1.5" selected>±1.5 ¢</option><option value="2">±2.0 ¢</option><option value="3">±3.0 ¢</option></select>
+    </label>
+    <label class="ctl">for
+      <select id="wkHoldSel"><option value="1000">1.0 s</option><option value="1500" selected>1.5 s</option><option value="2500">2.5 s</option></select>
+    </label>
+    <button id="wkRestart">Restart from beginning</button>
+    <button id="wkSecond" hidden>Start second full pass</button>
+    <button id="wkCheck" hidden>Start check pass</button>
+  </div>
+  <div id="wkStrip"></div>
+</section>
 
 <section class="panel" id="calPanel" hidden>
   <div class="cal-head">
@@ -867,11 +978,67 @@ function spectralPeak(y, sr, f0) {
              partials: parts.map(p => p ? { n: p.n, f: p.f, rel: p.rel } : null) };
   }
 
+  /* ---------------- guided walkthrough sequence ----------------
+     Tuning order a piano technician uses (aural tuning):
+       1. A4 set to pitch.
+       2. Temperament F3–F4 laid by fourths and fifths, one (middle) string per note.
+       3. Unisons of A4 and the temperament.
+       4. Treble upward chromatically by octaves, F#4 .. C8 (A4 already done).
+       5. Bass downward chromatically by octaves, E3 .. A0.
+     Each step: { midi, stage, strings, ref, rel, check }
+       strings: "middle" (mute the other strings), "all" (all strings of the note, unisons matched),
+                "unison" (tune the outer strings to the middle string). */
+  const WALK_TEMPERAMENT = [
+    // [midi, reference midi, interval]  fifth = +7, fourth = -5, octave = -12
+    [57, 69, "octave below"],
+    [64, 57, "5th above"],
+    [59, 64, "4th below"],
+    [54, 59, "4th below"],
+    [61, 54, "5th above"],
+    [56, 61, "4th below"],
+    [63, 56, "5th above"],
+    [58, 63, "4th below"],
+    [65, 58, "5th above"],
+    [53, 65, "octave below"],
+    [60, 53, "5th above"],
+    [55, 60, "4th below"],
+    [62, 55, "5th above"]
+  ];
+  const WALK_TEMP_KEYS = [53,54,55,56,57,58,59,60,61,62,63,64,65];
+  /* Typical string counts (varies by piano): lowest bass notes are single strings,
+     then pairs (bichords), then groups of three (trichords) from about the tenor up. */
+  function stringCount(midi) { return midi <= 32 ? 1 : midi <= 42 ? 2 : 3; }
+
+  function buildWalkthrough() {
+    const steps = [];
+    steps.push({ midi: 69, stage: "pitch", strings: "middle", ref: null, rel: "pitch standard (A4 setting)" });
+    for (const [m, ref, rel] of WALK_TEMPERAMENT) steps.push({ midi: m, stage: "temperament", strings: "middle", ref, rel });
+    for (const m of [69, ...WALK_TEMP_KEYS]) if (stringCount(m) > 1) steps.push({ midi: m, stage: "temp-unison", strings: "unison", ref: m, rel: "unison" });
+    for (let m = 66; m <= 108; m++) if (m !== 69) steps.push({ midi: m, stage: "treble", strings: "all", ref: m - 12, rel: "octave above" });
+    for (let m = 52; m >= 21; m--) steps.push({ midi: m, stage: "bass", strings: "all", ref: m + 12, rel: "octave below" });
+    return steps;
+  }
+  /* Check pass: A4 + the temperament first, then every note that was far off on pass 1 and its
+     neighbours, plus a spread of bass and treble notes, in keyboard order within each group. */
+  function buildCheckPass(farKeys, skippedKeys) {
+    const first = [69, ...WALK_TEMP_KEYS];
+    const seen = new Set(first);
+    const rest = new Set();
+    for (const m of [...(farKeys || []), ...(skippedKeys || [])]) {
+      for (const k of [m - 1, m, m + 1]) if (k >= 21 && k <= 108 && !seen.has(k)) rest.add(k);
+    }
+    for (const k of [33, 45, 76, 88, 100]) if (!seen.has(k)) rest.add(k);
+    const out = first.map(m => ({ midi: m, stage: "check", strings: "all", ref: null, rel: "check", check: true }));
+    [...rest].sort((a, b) => a - b).forEach(m => out.push({ midi: m, stage: "check", strings: "all", ref: null, rel: "check", check: true }));
+    return out;
+  }
+
   return { NOTE_NAMES, MIDI_MIN, MIDI_MAX, noteName, keyNumber, isBlack, etFreq, railsbackCents,
            targetFreq, centsBetween, nearestMidi, setCustomCurve, curveCents, rms, yinDetect, windowFor,
            isolateFundamental, spectralPeak, detectPitch,
            HD_SAMPLES, CAL_KEYS, measurePartials, fitInharmonicity, typicalB, buildBCurve, buildCustomStretch,
-           partialFreq, detectPitchHD, analyseCalibrationNote, hdWindowFor, medianHD };
+           partialFreq, detectPitchHD, analyseCalibrationNote, hdWindowFor, medianHD,
+           buildWalkthrough, buildCheckPass, stringCount, WALK_TEMP_KEYS };
 })();
 
 if (typeof module !== "undefined" && module.exports) module.exports = PT;
@@ -966,6 +1133,7 @@ if (typeof document !== "undefined") (function () {
     }
     kb.addEventListener("click", e => {
       const k = e.target.closest("[data-midi]"); if (!k) return;
+      if (walk.active) { walkJumpToKey(+k.dataset.midi); return; }
       setLock(+k.dataset.midi);
     });
     kb.addEventListener("dblclick", e => {
@@ -978,6 +1146,9 @@ if (typeof document !== "undefined") (function () {
     for (let m = 21; m <= 108; m++) {
       keyEls[m].classList.toggle("tuned", state.tuned.has(m));
       keyEls[m].classList.toggle("target", state.currentMidi === m);
+      const ws = walk.active ? walkKeyState(m) : null;
+      keyEls[m].classList.toggle("walkdone", ws === "done");
+      keyEls[m].classList.toggle("walkskip", ws === "skip");
     }
     $("progText").textContent = state.tuned.size + " / 88";
     $("progBar").style.width = (state.tuned.size / 88 * 100) + "%";
@@ -999,7 +1170,8 @@ if (typeof document !== "undefined") (function () {
     $("autoBtn").classList.toggle("on", state.mode === "auto");
     $("lockBtn").classList.toggle("on", state.mode === "lock");
     const b = $("modeBadge");
-    if (state.mode === "lock") { b.textContent = "LOCKED TO " + PT.noteName(state.lockMidi, true); b.classList.add("lock"); }
+    if (walk.active && !walk.finished) { b.textContent = "GUIDED · " + PT.noteName(walkStep().midi, true); b.classList.add("lock"); }
+    else if (state.mode === "lock") { b.textContent = "LOCKED TO " + PT.noteName(state.lockMidi, true); b.classList.add("lock"); }
     else { b.textContent = "AUTO-DETECT"; b.classList.remove("lock"); }
   }
   function toggleTuned(m) {
@@ -1145,6 +1317,8 @@ if (typeof document !== "undefined") (function () {
 
   function median(arr) { const a = [...arr].sort((x, y) => x - y); const n = a.length; return n % 2 ? a[(n-1)/2] : (a[n/2-1] + a[n/2]) / 2; }
 
+  function lockTarget() { return walk.active && !walk.finished ? walkStep().midi : state.lockMidi; }
+
   let lastDetect = 0;
   function loop(ts) {
     if (!state.running) return;
@@ -1165,21 +1339,23 @@ if (typeof document !== "undefined") (function () {
 
     let result = null;
     if (fullDb > gate - 6 && db > gate - 12) {
-      if (state.mode === "lock") {
-        const tf = PT.targetFreq(state.lockMidi, state.a4, state.curve);
+      if (walk.active || state.mode === "lock") {
+        const tf = PT.targetFreq(lockTarget(), state.a4, state.curve);
         // search ± ~5.5 semitones around the locked key so overtones/other strings don't pull the reading
-        result = PT.detectPitchHD(buf, sr, { fMin: tf * Math.pow(2, -5.5/12), fMax: tf * Math.pow(2, 5.5/12), midi: state.lockMidi }, bAtKey);
+        result = PT.detectPitchHD(buf, sr, { fMin: tf * Math.pow(2, -5.5/12), fMax: tf * Math.pow(2, 5.5/12), midi: lockTarget() }, bAtKey);
         if (result && Math.abs(PT.centsBetween(result.freq, tf)) > 560) result = null;
       } else {
         result = PT.detectPitchHD(buf, sr, null, bAtKey);
       }
       if (result && result.clarity < 0.5) result = null;
+      if (result && walk.active && result.method === "coarse") result = null;   // guided mode: ignore readings not locked to the fundamental
     }
 
     state.lastResult = result;
     if (cal.active) calibrationTick(result, db);
 
     const now = performance.now();
+    if (walk.active) walkTick(result, now);
     if (result) {
       state.hist.push(result.freq);
       if (state.hist.length > 5) state.hist.shift();
@@ -1193,7 +1369,7 @@ if (typeof document !== "undefined") (function () {
 
     if (state.smoothFreq != null) {
       const f = state.smoothFreq;
-      const midi = state.mode === "lock" ? state.lockMidi : PT.nearestMidi(f, state.a4, state.curve);
+      const midi = (walk.active && !walk.finished) || state.mode === "lock" ? lockTarget() : PT.nearestMidi(f, state.a4, state.curve);
       state.currentMidi = midi;
       const target = PT.targetFreq(midi, state.a4, state.curve);
       const cents = PT.centsBetween(f, target);
@@ -1203,7 +1379,7 @@ if (typeof document !== "undefined") (function () {
       drawMeter(cents);
       state.centsHist.push(Math.max(-50, Math.min(50, cents)));
     } else {
-      if (state.mode === "lock") state.currentMidi = state.lockMidi; else state.currentMidi = null;
+      if ((walk.active && !walk.finished) || state.mode === "lock") state.currentMidi = lockTarget(); else state.currentMidi = null;
       updateReadout(null);
       drawMeter(null);
       state.centsHist.push(null);
@@ -1222,8 +1398,8 @@ if (typeof document !== "undefined") (function () {
 
   function updateReadout(r) {
     if (!r) {
-      if (state.mode === "lock") {
-        const m = state.lockMidi;
+      if ((walk.active && !walk.finished) || state.mode === "lock") {
+        const m = lockTarget();
         $("noteName").innerHTML = noteHTML(m);
         $("keyNum").textContent = "key #" + PT.keyNumber(m);
         $("tgtHz").textContent = PT.targetFreq(m, state.a4, state.curve).toFixed(2) + " Hz";
@@ -1385,7 +1561,7 @@ if (typeof document !== "undefined") (function () {
   function startTone() {
     if (!ensureAudio()) return;          // created/resumed synchronously within the tap
     stopTone(true);
-    const m = state.mode === "lock" ? state.lockMidi : (state.currentMidi ?? 69);
+    const m = (walk.active && !walk.finished) || state.mode === "lock" ? lockTarget() : (state.currentMidi ?? 69);
     const f = PT.targetFreq(m, state.a4, state.curve);
     toneOsc = audioCtx.createOscillator(); toneGain = audioCtx.createGain();
     toneOsc.type = "sine"; toneOsc.frequency.value = f;
@@ -1408,6 +1584,278 @@ if (typeof document !== "undefined") (function () {
     }
   }
 
+
+
+  /* ---------------- guided walkthrough ---------------- */
+  const LS_WALK = "pianoTuner.walk.v1";
+  const WALK_BASE = PT.buildWalkthrough();
+  const walk = {
+    active: false, pass: 1, idx: 0, auto: true, tol: 1.5, hold: 1500,
+    status: {},          // step index -> "done" | "skip" (current pass)
+    worst: {},           // midi -> |cents| when the key was first heard on its pass-1 step
+    firstSeen: {},       // step index -> true once the key was heard on that step
+    far: [], skippedKeys: [],
+    checkSteps: null,
+    inBandSince: null, lastInBand: 0, waitRestrike: false, quietSince: null, cooldownUntil: 0,
+    advanceTimer: null, finished: false, prevTarget: null, liveMsg: ""
+  };
+  const WALK_STAGES = [
+    ["pitch", "1 · Set A4"], ["temperament", "2 · Temperament F3–F4"], ["temp-unison", "3 · Temperament unisons"],
+    ["treble", "4 · Treble by octaves"], ["bass", "5 · Bass by octaves"], ["check", "Check pass"]
+  ];
+  function walkSteps() { return walk.pass === 2 ? (walk.checkSteps || PT.buildCheckPass(walk.far, walk.skippedKeys)) : WALK_BASE; }
+  function walkStep() { const s = walkSteps(); return s[Math.min(walk.idx, s.length - 1)]; }
+  function walkPassName() { return walk.pass === 1 ? "Pass 1 · Tuning" : walk.pass === 2 ? "Pass 2 · Check" : "Pass " + walk.pass + " · Second full pass"; }
+  function nm(m) { return PT.noteName(m, true); }
+
+  function saveWalk() {
+    try {
+      if (!walk.active && !walk.finished) { localStorage.removeItem(LS_WALK); return; }
+      localStorage.setItem(LS_WALK, JSON.stringify({ active: walk.active, pass: walk.pass, idx: walk.idx, status: walk.status,
+        far: walk.far, skippedKeys: walk.skippedKeys, checkSteps: walk.checkSteps, finished: walk.finished, worst: walk.worst,
+        auto: walk.auto, tol: walk.tol, hold: walk.hold }));
+    } catch (e) {}
+  }
+  function loadWalk() {
+    try {
+      const w = JSON.parse(localStorage.getItem(LS_WALK) || "null");
+      if (!w) return;
+      Object.assign(walk, { pass: w.pass || 1, idx: w.idx || 0, status: w.status || {}, far: w.far || [], skippedKeys: w.skippedKeys || [],
+        checkSteps: w.checkSteps || null, finished: !!w.finished, worst: w.worst || {} });
+      if (typeof w.auto === "boolean") walk.auto = w.auto;
+      if (w.tol > 0) walk.tol = w.tol;
+      if (w.hold > 0) walk.hold = w.hold;
+      if (w.active) startWalkthrough(true);
+    } catch (e) {}
+  }
+
+  function walkInstruction(st) {
+    const n = "<b>" + nm(st.midi) + "</b>";
+    const multi = PT.stringCount(st.midi) > 1;
+    let txt = "", mute = "", cls = "mid";
+    if (st.stage === "pitch") {
+      txt = "Set " + n + " to the pitch standard: your A4 setting (" + state.a4.toFixed(1) + " Hz), or a tuning fork / A440 tone. Use the reference-tone button if you like.";
+      mute = multi ? "Mute the outer strings of " + nm(st.midi) + " and tune only the middle string" : "Tune the string";
+    } else if (st.stage === "temperament") {
+      txt = "Temperament: tune " + n + " as the " + st.rel + " " + nm(st.ref) + ", to the stretch target shown.";
+      mute = "Keep the outer strings muted: tune only the middle string of each note";
+    } else if (st.stage === "temp-unison") {
+      txt = "Unison: remove the mutes from " + n + " and tune its other string" + (PT.stringCount(st.midi) > 2 ? "s" : "") + " to the middle string until the beating stops.";
+      mute = "Unmuted: all strings of " + nm(st.midi) + " should sound as one"; cls = "all";
+    } else if (st.stage === "treble" || st.stage === "bass") {
+      const where = st.stage === "treble" ? "Treble" : "Bass";
+      if (multi) {
+        txt = where + ": tune " + n + " as the " + st.rel + " " + nm(st.ref) + ". Tune one string first if you like, then tune the other string" + (PT.stringCount(st.midi) > 2 ? "s" : "") + " to it so the unison is clean and beatless.";
+        mute = PT.stringCount(st.midi) + " strings (typical): finish with all of them sounding together"; cls = "all";
+      } else {
+        txt = where + ": tune " + n + " as the " + st.rel + " " + nm(st.ref) + ".";
+        mute = "Single string (typical for the lowest bass)"; cls = "all";
+      }
+    } else {
+      txt = "Check: play " + n + " and correct it if it has moved.";
+      if (st.ref) txt = "Check: play " + n + ".";
+      mute = "All strings sounding: listen for clean unisons too"; cls = "all";
+      const why = [];
+      if (walk.far.includes(st.midi)) why.push("was far off on pass 1");
+      if (walk.far.some(f => Math.abs(f - st.midi) === 1)) why.push("next to a note that was far off");
+      if (walk.skippedKeys.includes(st.midi)) why.push("skipped on pass 1");
+      if (why.length) txt += " (" + why.join(", ") + ")";
+    }
+    return { txt, mute, cls };
+  }
+
+  function renderWalk() {
+    if (!walk.active) return;
+    const steps = walkSteps(), st = walkStep();
+    $("wkPass").textContent = walkPassName();
+    // stages
+    const box = $("wkStages"); box.innerHTML = "";
+    const stages = walk.pass === 2 ? [["check", "Check pass"]] : WALK_STAGES.filter(s => s[0] !== "check");
+    const curStageIdx = stages.findIndex(s => s[0] === st.stage);
+    stages.forEach(([id, label], i) => {
+      const d = document.createElement("div");
+      const cnt = steps.filter(s => s.stage === id).length;
+      const dn = steps.filter((s, j) => s.stage === id && walk.status[j]).length;
+      d.className = "wk-stage" + (!walk.finished && i === curStageIdx ? " cur" : "") + (dn === cnt ? " done" : "");
+      d.innerHTML = "<b>" + label + "</b> " + dn + "/" + cnt;
+      box.appendChild(d);
+    });
+    if (walk.finished) {
+      $("wkNote").innerHTML = "✓";
+      $("wkKey").textContent = "";
+      const farTxt = walk.far.length ? " Notes that were far off on pass 1: " + walk.far.map(nm).join(", ") + "." : "";
+      $("wkInstr").innerHTML = walk.pass === 2
+        ? "<b>Check pass finished.</b> If any notes still needed correction, run a second full pass; otherwise the piano is tuned." + farTxt
+        : "<b>" + walkPassName().split(" · ")[0] + " finished.</b> Strings can move when their neighbours are tuned, so do the check pass next." + farTxt;
+      $("wkMute").style.display = "none";
+      $("wkLive").textContent = "";
+      $("wkHold").style.width = "0";
+    } else {
+      $("wkMute").style.display = "";
+      $("wkNote").innerHTML = noteHTML(st.midi);
+      $("wkKey").textContent = "key #" + PT.keyNumber(st.midi) + " · target " + PT.targetFreq(st.midi, state.a4, state.curve).toFixed(2) + " Hz";
+      const ins = walkInstruction(st);
+      $("wkInstr").innerHTML = ins.txt;
+      $("wkMute").textContent = ins.mute; $("wkMute").className = "wk-mute " + ins.cls;
+    }
+    const doneN = Object.values(walk.status).filter(v => v === "done").length, skipN = Object.values(walk.status).filter(v => v === "skip").length;
+    $("wkProgText").textContent = walk.finished ? "Finished " + steps.length + " steps" : "Step " + (walk.idx + 1) + " / " + steps.length;
+    $("wkProgBar").style.width = ((doneN + skipN) / steps.length * 100) + "%";
+    $("wkCounts").textContent = doneN + " tuned · " + skipN + " skipped";
+    // strip
+    const strip = $("wkStrip"); strip.innerHTML = "";
+    steps.forEach((s, j) => {
+      const c = document.createElement("div");
+      c.className = "wk-chip" + (walk.status[j] === "done" ? " done" : walk.status[j] === "skip" ? " skip" : "") + (!walk.finished && j === walk.idx ? " cur" : "");
+      c.innerHTML = nm(s.midi) + "<small>" + (s.strings === "middle" ? "mid" : s.strings === "unison" ? "unison" : s.stage === "check" ? "check" : "&nbsp;") + "</small>";
+      c.title = "Step " + (j + 1);
+      c.onclick = () => walkGoTo(j);
+      strip.appendChild(c);
+    });
+    const cur = strip.children[walk.idx];
+    if (cur && !walk.finished) strip.scrollLeft = Math.max(0, cur.offsetLeft - strip.clientWidth / 2);
+    $("wkSecond").hidden = !(walk.finished || walk.pass === 2);
+    $("wkCheck").hidden = !(walk.finished && walk.pass !== 2);
+    $("wkNext").textContent = (!walk.finished && walk.idx === steps.length - 1) ? "Finish ▸" : "Next ▸";
+    refreshKeyboard();
+  }
+
+  function walkResetHold() { walk.inBandSince = null; $("wkHold").style.width = "0"; }
+
+  function walkAdvance(kind) {
+    const steps = walkSteps();
+    if (walk.finished) return;
+    walk.status[walk.idx] = kind;
+    if (kind === "skip" && walk.pass === 1 && !walk.skippedKeys.includes(steps[walk.idx].midi)) walk.skippedKeys.push(steps[walk.idx].midi);
+    if (kind === "done") { state.tuned.add(steps[walk.idx].midi); saveTuned(); }
+    // next step: the following one, or the first unfinished one
+    let next = -1;
+    for (let j = walk.idx + 1; j < steps.length; j++) if (!walk.status[j]) { next = j; break; }
+    if (next < 0) for (let j = 0; j < steps.length; j++) if (!walk.status[j]) { next = j; break; }
+    walkResetHold();
+    $("wkLive").textContent = "";
+    walk.cooldownUntil = performance.now() + 600;
+    walk.waitRestrike = walk.idx + 1 < steps.length && steps[walk.idx + 1].midi === steps[walk.idx].midi;
+    walk.quietSince = null;
+    if (next < 0) { walk.finished = true; finishWalkPass(); }
+    else walk.idx = next;
+    state.smoothFreq = null; state.hist = [];
+    saveWalk(); renderWalk(); updateModeUI();
+    if (state.toneOn) startTone();
+  }
+  function finishWalkPass() {
+    if (walk.pass === 1 || walk.pass >= 3) {
+      // notes that were far off: worst reading more than 10 cents away
+      walk.far = Object.keys(walk.worst).map(Number).filter(m => walk.worst[m] > 10).sort((a, b) => a - b);
+    }
+  }
+  function walkGoTo(j) {
+    const steps = walkSteps();
+    walk.idx = Math.max(0, Math.min(steps.length - 1, j));
+    walk.finished = false;
+    walkResetHold(); walk.waitRestrike = false;
+    state.smoothFreq = null; state.hist = [];
+    saveWalk(); renderWalk(); updateModeUI();
+    if (state.toneOn) startTone();
+  }
+  function walkBack() {
+    if (walk.finished) { walk.finished = false; walk.idx = walkSteps().length - 1; }
+    else if (walk.idx > 0) walk.idx--;
+    delete walk.status[walk.idx];
+    walkResetHold(); walk.waitRestrike = false;
+    state.smoothFreq = null; state.hist = [];
+    saveWalk(); renderWalk(); updateModeUI();
+  }
+  function startWalkPass(pass) {
+    walk.pass = pass; walk.idx = 0; walk.status = {}; walk.finished = false;
+    if (pass === 1) { walk.worst = {}; walk.firstSeen = {}; walk.far = []; walk.skippedKeys = []; walk.checkSteps = null; }
+    if (pass === 2) walk.checkSteps = PT.buildCheckPass(walk.far, walk.skippedKeys);
+    walkResetHold(); walk.waitRestrike = false;
+    state.smoothFreq = null; state.hist = [];
+    saveWalk(); renderWalk(); updateModeUI();
+  }
+
+  function startWalkthrough(resume) {
+    walk.active = true;
+    $("walkPanel").hidden = false; $("walkBtn").classList.add("on");
+    if (cal.active) closeCal();
+    if (!resume) { /* keep saved position */ }
+    $("wkAuto").checked = walk.auto; $("wkTol").value = String(walk.tol); $("wkHoldSel").value = String(walk.hold);
+    state.smoothFreq = null; state.hist = [];
+    updateModeUI(); renderWalk(); saveWalk();
+    if (!resume) $("walkPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function stopWalkthrough() {
+    walk.active = false;
+    $("walkPanel").hidden = true; $("walkBtn").classList.remove("on");
+    state.smoothFreq = null; state.hist = [];
+    updateModeUI(); refreshKeyboard(); saveWalk();
+    if (!state.running) updateReadout(null);
+  }
+
+  /* Called ~25 times a second from the audio loop while the mic runs. */
+  function walkTick(result, now) {
+    if (!walk.active || walk.finished) return;
+    const st = walkStep();
+    const live = $("wkLive");
+    const tgt = PT.targetFreq(st.midi, state.a4, state.curve);
+    if (now < walk.cooldownUntil) return;
+    if (state.toneOn) { walkResetHold(); live.textContent = "Stop the reference tone, then play " + nm(st.midi) + "."; return; }
+    let cents = null, heardOther = null;
+    if (result) {
+      const c = PT.centsBetween(result.freq, tgt);
+      // belongs to this key (a semitone is 100 ¢); a "coarse" reading that never locked onto the
+      // fundamental is not trusted, because a ringing note an octave away can produce one
+      if (Math.abs(c) <= 70 && result.method !== "coarse") cents = c;
+      else heardOther = PT.nearestMidi(result.freq, state.a4, state.curve);
+    }
+    if (walk.waitRestrike) {
+      // after advancing, wait until this key is not sounding any more (or a moment of quiet), so a
+      // ringing unison or the previous strike can't complete the next step by itself
+      if (cents == null) {
+        if (walk.quietSince == null) walk.quietSince = now;
+        if (now - walk.quietSince > 250) { walk.waitRestrike = false; walk.quietSince = null; }
+      } else walk.quietSince = null;
+      if (walk.waitRestrike) { live.textContent = "Next: " + nm(st.midi) + ". Play it when ready."; return; }
+    }
+    if (cents == null) {
+      if (walk.inBandSince != null && now - walk.lastInBand < 300) return;   // brief dropout: keep holding
+      walkResetHold();
+      if (heardOther != null && heardOther !== st.midi) live.textContent = "Hearing " + nm(heardOther) + ". Play " + nm(st.midi) + ".";
+      else live.textContent = state.running ? "Play " + nm(st.midi) + "." : "Press “Start microphone”, then play " + nm(st.midi) + ".";
+      return;
+    }
+    const a = Math.abs(cents);
+    if (walk.pass === 1) {
+      // remember how far off the note was when first heard in this step
+      if (!walk.firstSeen[walk.idx]) { walk.firstSeen[walk.idx] = true; walk.worst[st.midi] = Math.max(walk.worst[st.midi] || 0, a); }
+    }
+    const shown = "<b style='color:" + zoneColor(cents) + "'>" + fmtCents(cents) + "</b>";
+    if (a <= walk.tol) {
+      walk.lastInBand = now;
+      if (walk.inBandSince == null) walk.inBandSince = now;
+      const held = now - walk.inBandSince;
+      $("wkHold").style.width = Math.min(100, held / walk.hold * 100) + "%";
+      if (!walk.auto) { live.innerHTML = nm(st.midi) + " is in tune (" + shown + "). Press Next when ready."; return; }
+      live.innerHTML = nm(st.midi) + " in tune (" + shown + ") · holding " + (Math.min(held, walk.hold) / 1000).toFixed(1) + " / " + (walk.hold / 1000).toFixed(1) + " s";
+      if (held >= walk.hold) walkAdvance("done");
+    } else {
+      walkResetHold();
+      live.innerHTML = nm(st.midi) + " is " + shown + (cents > 0 ? " sharp: ease it down" : " flat: bring it up") + " (advance within ±" + walk.tol.toFixed(1) + " ¢)";
+    }
+  }
+
+  function walkKeyState(m) {
+    const steps = walkSteps(); let res = null;
+    steps.forEach((s, j) => { if (s.midi === m && walk.status[j]) res = walk.status[j] === "done" ? "done" : (res || "skip"); });
+    return res;
+  }
+  function walkJumpToKey(m) {
+    const steps = walkSteps();
+    let j = steps.findIndex((s, i) => s.midi === m && !walk.status[i]);
+    if (j < 0) j = steps.findIndex(s => s.midi === m);
+    if (j >= 0) walkGoTo(j);
+  }
 
   /* ---------------- calibration ("Calibrate My Piano") ---------------- */
   const cal = { active: false, idx: 0, results: {}, skipped: {}, cand: null, candSince: 0, lastCapture: 0, cooldownUntil: 0 };
@@ -1523,6 +1971,19 @@ if (typeof document !== "undefined") (function () {
   }
 
   $("calBtn").onclick = () => $("calPanel").hidden ? openCal() : closeCal();
+  $("walkBtn").onclick = () => walk.active ? stopWalkthrough() : startWalkthrough(false);
+  $("wkClose").onclick = stopWalkthrough;
+  $("wkNext").onclick = () => { if (walk.finished) return; walkAdvance("done"); };
+  $("wkSkip").onclick = () => { if (walk.finished) return; walkAdvance("skip"); };
+  $("wkBack").onclick = walkBack;
+  $("wkRedo").onclick = () => { delete walk.status[walk.idx]; walk.finished = false; walkResetHold(); walk.waitRestrike = false; saveWalk(); renderWalk(); };
+  $("wkTone").onclick = () => state.toneOn ? stopTone(false) : startTone();
+  $("wkAuto").onchange = e => { walk.auto = e.target.checked; walkResetHold(); saveWalk(); };
+  $("wkTol").onchange = e => { walk.tol = parseFloat(e.target.value) || 1.5; walkResetHold(); saveWalk(); };
+  $("wkHoldSel").onchange = e => { walk.hold = parseInt(e.target.value, 10) || 1500; walkResetHold(); saveWalk(); };
+  $("wkRestart").onclick = () => { if (confirm("Restart guided tuning from the beginning (Pass 1)?")) startWalkPass(1); };
+  $("wkCheck").onclick = () => startWalkPass(2);
+  $("wkSecond").onclick = () => { const p = walk.pass >= 3 ? walk.pass + 1 : 3;   startWalkPass(p); walk.worst = {}; walk.firstSeen = {}; };
   $("calClose").onclick = closeCal;
   $("calCapture").onclick = () => { if (!state.running || !buf) { calStatus("Start the microphone first."); return; } captureCalibration(true); };
   $("calRestrike").onclick = () => { const m = PT.CAL_KEYS[cal.idx]; delete cal.results[m]; cal.cooldownUntil = 0; cal.cand = null; renderCalSteps(); updateCalKey(); drawCalChart(); };
@@ -1573,6 +2034,11 @@ if (typeof document !== "undefined") (function () {
   $("sens").oninput = e => { state.sens = +e.target.value; saveSettings(); updateLevel(-90); };
   document.addEventListener("keydown", e => {
     if (e.target.matches("input, select, textarea")) return;
+    if (walk.active && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
+      e.preventDefault();
+      if (e.key === "ArrowRight") walkAdvance("done"); else walkBack();
+      return;
+    }
     const step = e.shiftKey ? 12 : 1;
     if (e.key === "ArrowRight") { e.preventDefault(); setLock((state.mode === "lock" ? state.lockMidi : (state.currentMidi ?? state.lockMidi)) + step); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); setLock((state.mode === "lock" ? state.lockMidi : (state.currentMidi ?? state.lockMidi)) - step); }
@@ -1586,6 +2052,7 @@ if (typeof document !== "undefined") (function () {
   $("curveSel").value = state.curve; $("a4").value = state.a4.toFixed(1); $("sens").value = state.sens;
   if (state.mode === "lock") state.currentMidi = state.lockMidi;
   loadProfile(); refreshMicList();
+  loadWalk();
   updateModeUI(); refreshKeyboard(); updateReadout(null); updateLevel(-90); updateHDInfo(null); drawStrobe(null);
   $("micSel").onchange = async e => {
     state.micId = e.target.value; saveSettings();
