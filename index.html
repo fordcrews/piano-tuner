@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<title>Piano Tuner – 88 Keys</title>
+<title>Piano Tuner HD – 88 Keys</title>
 <style>
   :root { --bg:#0d0f13; --panel:#161a22; --panel2:#1d222c; --line:#2b3240; --text:#f2f4f8; --muted:#9aa4b5;
           --green:#2fd36b; --amber:#f5b731; --red:#ef4b4b; --accent:#4aa3ff; }
@@ -96,12 +96,34 @@
   #micMsg code { background:#0b0d11; padding:1px 5px; border-radius:4px; }
   .legend { display:flex; gap:14px; font-size:12px; color:var(--muted); margin-top:6px; flex-wrap:wrap; }
   .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+  .strobe-lbl { display:flex; justify-content:space-between; color:var(--muted); font-size:11px; margin-top:8px; }
+  #strobe { width:100%; height:46px; display:block; background:#0b0d11; border-radius:8px; margin-top:2px; }
+  #hdInfo { display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:8px; font-size:12.5px; color:var(--muted); }
+  #hdInfo b { color:var(--text); font-weight:600; font-variant-numeric: tabular-nums; }
+  #micSel { max-width:230px; }
+  #calPanel { margin-top:12px; }
+  .cal-head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:10px; }
+  .cal-steps { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .cal-step { border:1px solid var(--line); border-radius:8px; padding:6px 10px; background:var(--panel2); cursor:pointer; min-width:76px; text-align:center; }
+  .cal-step .b { display:block; font-size:11px; color:var(--muted); font-variant-numeric: tabular-nums; }
+  .cal-step.cur { border-color:var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .cal-step.done { background:#173d27; border-color:#2fd36b; }
+  .cal-step.skip { opacity:.55; text-decoration: line-through; }
+  .cal-current { display:flex; gap:18px; align-items:center; flex-wrap:wrap; background:var(--panel2); border-radius:10px; padding:10px 14px; }
+  .cal-current .lbl { color:var(--muted); font-size:12px; text-transform:uppercase; }
+  .cal-big { font-size:44px; font-weight:800; line-height:1; }
+  .cal-status { flex:1; min-width:220px; font-size:16px; }
+  .cal-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  #calChart { width:100%; height:220px; display:block; background:#0b0d11; border-radius:8px; margin-top:10px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>🎹 Piano Tuner <small>88 keys · A0–C8</small></h1>
+  <h1>🎹 Piano Tuner HD <small>88 keys · A0–C8 · 0.1 ¢</small></h1>
   <button id="micBtn" class="primary">Start microphone</button>
+  <label class="ctl" title="Choose the microphone or audio interface input">Mic
+    <select id="micSel" style="max-width:230px"><option value="">Default microphone</option></select>
+  </label>
   <div class="spacer"></div>
   <label class="ctl">Mode
     <button id="autoBtn" class="on">Auto-detect</button>
@@ -110,9 +132,11 @@
   <label class="ctl">Curve
     <select id="curveSel">
       <option value="stretch" selected>Railsback stretch</option>
+      <option value="custom" disabled>Custom (My Piano)</option>
       <option value="et">Equal temperament</option>
     </select>
   </label>
+  <button id="calBtn" title="Measure your piano's inharmonicity and build a custom stretch curve">🎚 Calibrate My Piano</button>
   <label class="ctl">A4
     <input id="a4" type="number" min="430" max="450" step="0.1" value="440.0" style="width:76px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px"> Hz
   </label>
@@ -138,7 +162,16 @@
     <div id="centsVal">— ¢</div>
     <div id="status">Press “Start microphone”</div>
     <canvas id="meter" width="900" height="150"></canvas>
+    <div class="strobe-lbl"><span>◀ flat</span><span>Fine ±5 ¢ · strobe locks still at 0.0 ¢</span><span>sharp ▶</span></div>
+    <canvas id="strobe" width="900" height="46"></canvas>
     <canvas id="trace" width="900" height="90"></canvas>
+    <div id="hdInfo">
+      <span>Curve <b id="hdCurve">Railsback stretch</b></span>
+      <span>Inharmonicity <b id="hdB">B = —</b></span>
+      <span>Partials tracked <b id="hdPartials">—</b></span>
+      <span>Stability <b id="hdStab">—</b></span>
+      <span>Tracking <b id="hdMethod">—</b></span>
+    </div>
   </section>
 
   <section class="panel side">
@@ -164,6 +197,35 @@
     </div>
   </section>
 </div>
+
+<section class="panel" id="calPanel" hidden>
+  <div class="cal-head">
+    <h2 style="margin:0;font-size:18px">🎚 Calibrate My Piano</h2>
+    <span class="hint" style="margin:0">Strike each sample key firmly (mf) one at a time and let it ring ~1.5 s. The tuner measures partials 1–8 and fits the string's inharmonicity B. Re-strike or skip any key.</span>
+    <div class="spacer"></div>
+    <button id="calClose">Close</button>
+  </div>
+  <div id="calSteps" class="cal-steps"></div>
+  <div class="cal-current">
+    <div><div class="lbl">Sample key</div><div id="calKey" class="cal-big">A0</div></div>
+    <div class="cal-status" id="calStatus">Press “Start microphone”, then strike the highlighted key.</div>
+    <div class="cal-actions">
+      <button id="calCapture" class="primary">Capture now</button>
+      <button id="calRestrike">↻ Re-strike</button>
+      <button id="calSkip">Skip ▸</button>
+      <button id="calPrev">◂ Previous</button>
+    </div>
+  </div>
+  <div class="cal-actions" style="margin-top:10px">
+    <button id="calBuild" class="primary">Build custom curve</button>
+    <button id="calExport">Export profile JSON</button>
+    <button id="calImport">Import profile JSON</button>
+    <button id="calClear">Clear profile</button>
+    <input type="file" id="calFile" accept="application/json,.json" hidden>
+    <span id="calSummary" class="hint" style="margin:0"></span>
+  </div>
+  <canvas id="calChart" width="1100" height="220"></canvas>
+</section>
 
 <div class="kb-wrap">
   <div id="keyboard"></div>
@@ -227,9 +289,17 @@ const PT = (() => {
     const h00 = 2*t*t*t - 3*t*t + 1, h10 = t*t*t - 2*t*t + t, h01 = -2*t*t*t + 3*t*t, h11 = t*t*t - t*t;
     return h00*RB_CENTS[i] + h10*h*RB_M[i] + h01*RB_CENTS[i+1] + h11*h*RB_M[i+1];
   }
+  let CUSTOM_CENTS = null;   // cents[21..108] of the calibrated piano, or null
+  function setCustomCurve(cents) { CUSTOM_CENTS = cents || null; }
+  function customCents(midi) { return CUSTOM_CENTS ? (CUSTOM_CENTS[midi] || 0) : railsbackCents(midi); }
+  function curveCents(midi, curve) {
+    if (curve === "stretch") return railsbackCents(midi);
+    if (curve === "custom") return customCents(midi);
+    return 0;
+  }
   function targetFreq(midi, a4, curve) {
     const f = etFreq(midi, a4);
-    return curve === "stretch" ? f * Math.pow(2, railsbackCents(midi) / 1200) : f;
+    return f * Math.pow(2, curveCents(midi, curve) / 1200);
   }
   const centsBetween = (f, ref) => 1200 * Math.log2(f / ref);
 
@@ -428,9 +498,380 @@ function spectralPeak(y, sr, f0) {
     return { freq, coarse: coarse.freq, clarity: coarse.clarity, ratio: info.ratio, method };
   }
 
+
+  /* =====================================================================
+   * HIGH-DEFINITION ENGINE
+   *  - partial measurement (high-res Hann FFT + exact-DFT peak refinement)
+   *  - inharmonicity B fit (stiff-string model  f_n = n*f0*sqrt(1 + B n^2))
+   *  - B(k) curve from calibration samples + custom stretch curve
+   *  - HD pitch detection with multi-partial bass tracking
+   * ===================================================================== */
+  const HD_SAMPLES = 32768;                       // analysis history kept (≈ 0.68–0.74 s)
+  const CAL_KEYS = [21, 29, 36, 45, 52, 60, 69, 77, 84];   // A0 F1 C2 A2 E3 C4 A4 F5 C6
+  const B_MIN = 1e-5, B_MAX = 3e-2;
+
+  function hannWindow(N) {
+    const w = new Float64Array(N);
+    for (let i = 0; i < N; i++) w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
+    return w;
+  }
+  function windowedSeg(x) {
+    const N = x.length, w = hannWindow(N), y = new Float64Array(N);
+    let mean = 0; for (let i = 0; i < N; i++) mean += x[i]; mean /= N;
+    for (let i = 0; i < N; i++) y[i] = (x[i] - mean) * w[i];
+    return y;
+  }
+  /* High-resolution magnitude spectrum (Hann, zero-padded 'pad'x). */
+  function spectrumHD(x, pad = 4) {
+    const n0 = x.length;
+    let N = 1; while (N < n0 * pad) N <<= 1;
+    const re = new Float64Array(N), im = new Float64Array(N);
+    let mean = 0; for (let i = 0; i < n0; i++) mean += x[i]; mean /= n0;
+    const w = hannWindow(n0);
+    for (let i = 0; i < n0; i++) re[i] = (x[i] - mean) * w[i];
+    fft(re, im);
+    const mag = new Float64Array(N / 2 + 1);
+    for (let k = 0; k <= N / 2; k++) mag[k] = Math.hypot(re[k], im[k]);
+    return { mag, N };
+  }
+  function dftMagAt(xw, sr, f) {
+    const w = 2 * Math.PI * f / sr, cw = Math.cos(w), sw = Math.sin(w);
+    let cr = 1, ci = 0, re = 0, im = 0;
+    for (let i = 0; i < xw.length; i++) {
+      re += xw[i] * cr; im -= xw[i] * ci;
+      const nr = cr * cw - ci * sw; ci = cr * sw + ci * cw; cr = nr;
+      if ((i & 1023) === 1023) { const n = Math.hypot(cr, ci); cr /= n; ci /= n; }
+    }
+    return Math.hypot(re, im);
+  }
+  function refinePeakDFT(xw, sr, fGuess, halfWidth) {
+    let a = fGuess - halfWidth, b = fGuess + halfWidth;
+    for (let it = 0; it < 60 && (b - a) > fGuess * 1e-9; it++) {
+      const m1 = a + (b - a) / 3, m2 = b - (b - a) / 3;
+      if (dftMagAt(xw, sr, m1) < dftMagAt(xw, sr, m2)) a = m1; else b = m2;
+    }
+    const f = (a + b) / 2;
+    return { f, mag: dftMagAt(xw, sr, f) };
+  }
+  /* Strongest local spectral maximum within [flo, fhi], refined. */
+  function peakInRangeHD(sp, xw, sr, flo, fhi) {
+    const df = sr / sp.N;
+    const k0 = Math.max(1, Math.floor(flo / df)), k1 = Math.min(sp.mag.length - 2, Math.ceil(fhi / df));
+    let kb = -1, best = 0;
+    for (let k = k0; k <= k1; k++) {
+      if (sp.mag[k] > best && sp.mag[k] >= sp.mag[k - 1] && sp.mag[k] >= sp.mag[k + 1]) { best = sp.mag[k]; kb = k; }
+    }
+    if (kb < 0) return null;
+    const a = Math.log(sp.mag[kb - 1] + 1e-30), b = Math.log(sp.mag[kb] + 1e-30), c = Math.log(sp.mag[kb + 1] + 1e-30);
+    const den = a - 2 * b + c; let p = den !== 0 ? 0.5 * (a - c) / den : 0;
+    if (!isFinite(p) || Math.abs(p) > 1) p = 0;
+    return refinePeakDFT(xw, sr, (kb + p) * df, df * 0.75);
+  }
+  function medianHD(a) {
+    if (!a.length) return NaN;
+    const s = [...a].sort((p, q) => p - q), m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+  /* max DFT magnitude within ±cents of f */
+  function bandMag(xw, sr, f, cents) {
+    let best = 0; const steps = 6;
+    for (let i = -steps; i <= steps; i++) {
+      const m = dftMagAt(xw, sr, f * Math.pow(2, (i / steps) * cents / 1200));
+      if (m > best) best = m;
+    }
+    return best;
+  }
+
+  /* Analysis length for HD work by fundamental frequency. */
+  function hdWindowFor(f) { if (f < 140) return 32768; if (f < 300) return 16384; if (f < 1200) return 8192; return 4096; }
+
+  /* Measure partials 1..maxN of the note whose fundamental is near f1est.
+     Bguess only predicts where the upper partials lie. */
+  function measurePartials(x, sr, f1est, maxN = 8, Bguess = 3e-4) {
+    const sp = spectrumHD(x, 4), xw = windowedSeg(x);
+    const out = [];
+    for (let n = 1; n <= maxN; n++) {
+      const pred = n * f1est * Math.sqrt((1 + Bguess * n * n) / (1 + Bguess));
+      if (pred > sr / 2 * 0.95) break;
+      const tol = Math.min(0.035 * pred + 0.5, 0.3 * f1est);
+      const pk = peakInRangeHD(sp, xw, sr, pred - tol, pred + tol);
+      out.push(pk ? { n, f: pk.f, mag: pk.mag } : null);
+    }
+    // strength relative to the strongest partial found
+    const mx = Math.max(...out.map(p => p ? p.mag : 0), 1e-30);
+    for (const p of out) if (p) p.rel = p.mag / mx;
+    return out;
+  }
+
+  /* Robust fit of B and f1: (f_n/n)^2 = f0^2 + f0^2 B n^2  -> line in n^2.
+     Theil–Sen median slope, then weighted least squares on inliers. */
+  function fitInharmonicity(partials, minRel = 0.02) {
+    const pts = partials.filter(p => p && p.rel >= minRel).map(p => ({ n: p.n, x: p.n * p.n, y: (p.f / p.n) ** 2, mag: p.mag }));
+    if (pts.length < 3) return null;
+    const slopes = [];
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) slopes.push((pts[j].y - pts[i].y) / (pts[j].x - pts[i].x));
+    const slope = medianHD(slopes);
+    const intercept = medianHD(pts.map(p => p.y - slope * p.x));
+    if (!(intercept > 0)) return null;
+    const wls = ps => {
+      let sw = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+      for (const p of ps) { const w = p.mag; sw += w; sx += w * p.x; sy += w * p.y; sxx += w * p.x * p.x; sxy += w * p.x * p.y; }
+      const den = sw * sxx - sx * sx, s = (sw * sxy - sx * sy) / den;
+      return { s, i0: (sy - s * sx) / sw };
+    };
+    let fit = wls(pts);
+    const res = pts.map(p => Math.abs(p.y - (fit.i0 + fit.s * p.x)) / p.y);
+    const mr = medianHD(res);
+    const inl = pts.filter((p, i) => res[i] <= Math.max(3 * mr, 2e-5));
+    if (inl.length >= 3 && inl.length < pts.length) fit = wls(inl);
+    if (!(fit.i0 > 0)) return null;
+    return { B: fit.s / fit.i0, f1: Math.sqrt(fit.i0 + fit.s), f0: Math.sqrt(fit.i0), used: inl.length,
+             partials: pts.map(p => p.n) };
+  }
+
+  /* Typical acoustic-piano B(m), used until the piano is calibrated. */
+  function typicalB(m) {
+    // smooth: ~1-2e-4 in the bass, minimum near C2-E2, doubling about every 9-10 semitones in the treble
+    const bass = 1.0e-4 * Math.pow(2, Math.max(0, 40 - m) / 24);
+    const treb = 1.25e-4 * Math.pow(2, Math.max(0, m - 40) / 9.5);
+    return Math.pow(Math.pow(bass, 3) + Math.pow(treb, 3), 1 / 3);
+  }
+  const clampB = b => Math.max(B_MIN, Math.min(B_MAX, b));
+
+  /* Smooth B(k) for all 88 keys from calibration samples [{midi, B}].
+     Interpolation of ln B in key number (monotone cubic), linear-in-ln-B extrapolation at the ends. */
+  function buildBCurve(samples) {
+    const pts = samples.filter(s => s && isFinite(s.B) && s.B > 0).map(s => ({ m: s.midi, y: Math.log(clampB(s.B)) }))
+      .sort((a, b) => a.m - b.m);
+    const curve = new Array(109).fill(0);
+    if (pts.length === 0) { for (let m = 21; m <= 108; m++) curve[m] = typicalB(m); return curve; }
+    if (pts.length === 1) {
+      // scale the typical curve so it passes through the single measured point
+      const k = Math.exp(pts[0].y) / typicalB(pts[0].m);
+      for (let m = 21; m <= 108; m++) curve[m] = clampB(typicalB(m) * k);
+      return curve;
+    }
+    const xs = pts.map(p => p.m), ys = pts.map(p => p.y);
+    const tg = monotoneTangents(xs, ys);
+    const n = xs.length;
+    for (let m = 21; m <= 108; m++) {
+      let y;
+      if (m <= xs[0]) {
+        // follow the shape of the typical piano curve below the lowest sample
+        y = ys[0] + Math.log(typicalB(m) / typicalB(xs[0]));
+      } else if (m >= xs[n - 1]) {
+        // above the highest sample (C6) follow the typical treble rise, anchored at that sample
+        y = ys[n - 1] + Math.log(typicalB(m) / typicalB(xs[n - 1]));
+      } else {
+        let i = 0; while (xs[i + 1] < m) i++;
+        const h = xs[i + 1] - xs[i], t = (m - xs[i]) / h;
+        const h00 = 2*t*t*t - 3*t*t + 1, h10 = t*t*t - 2*t*t + t, h01 = -2*t*t*t + 3*t*t, h11 = t*t*t - t*t;
+        y = h00 * ys[i] + h10 * h * tg[i] + h01 * ys[i + 1] + h11 * h * tg[i + 1];
+      }
+      curve[m] = clampB(Math.exp(y));
+    }
+    return curve;
+  }
+
+  /* nth partial of a string whose fundamental (1st partial) is f1 */
+  const partialFreq = (f1, B, n) => n * f1 * Math.sqrt((1 + B * n * n) / (1 + B));
+
+  /* Custom stretch curve from B(k) by octave partial matching, anchored at A4 = a4.
+     Temperament octave C4..B4 is equal temperament; other notes are reached by octaves.
+     Octave type: bass (upper note <= E3): 6:3 ; mid: 4:2 ; treble (upper note > F5): 4:2 / 2:1 blend.
+     Returns cents relative to ET for midi 21..108. */
+  function buildCustomStretch(bCurve, a4 = 440) {
+    const B = m => bCurve[m] || typicalB(m);
+    const et = m => a4 * Math.pow(2, (m - 69) / 12);
+    const f1 = new Array(109).fill(0);
+    for (let m = 60; m <= 71; m++) f1[m] = et(m);
+    const ratioFor = (L, U, a, b) => ({ L, U, a, b });
+    const pairs = U => U <= 52 ? [[6, 3]] : U <= 77 ? [[4, 2]] : [[2, 1]];
+    const up = (L, U) => {   // fundamental of U from L
+      let s = 0, k = 0;
+      for (const [a, b] of pairs(U)) { s += Math.log2(partialFreq(f1[L], B(L), a) / partialFreq(1, B(U), b)); k++; }
+      return Math.pow(2, s / k);
+    };
+    const down = (L, U) => { // fundamental of L from U
+      let s = 0, k = 0;
+      for (const [a, b] of pairs(U)) { s += Math.log2(partialFreq(f1[U], B(U), b) / partialFreq(1, B(L), a)); k++; }
+      return Math.pow(2, s / k);
+    };
+    for (let L = 60; L + 12 <= 108; L++) f1[L + 12] = up(L, L + 12);
+    for (let U = 71; U - 12 >= 21; U--) f1[U - 12] = down(U - 12, U);
+    const cents = new Array(109).fill(0);
+    for (let m = 21; m <= 108; m++) cents[m] = 1200 * Math.log2(f1[m] / et(m));
+    return cents;
+  }
+
+  /* ---------- HD pitch detection ---------- */
+  /* Is the coarse estimate actually the 2nd partial (fundamental missing)?
+     Then partials lie at fc/2, fc, 1.5 fc, 2 fc, 2.5 fc: look for energy at 1.5 fc / 2.5 fc. */
+  function octaveFixMissingFundamental(x, sr, fc) {
+    if (fc > 150 || fc / 2 < 24) return fc;   // only bass: 2nd partial of C2 is ~131 Hz   // only bass fundamentals (A0..~D3) can be 'missing'
+    const xw = windowedSeg(x);
+    const even = Math.max(bandMag(xw, sr, fc, 40), bandMag(xw, sr, 2 * fc, 40));
+    const odd = Math.max(bandMag(xw, sr, 1.5 * fc, 40), bandMag(xw, sr, 2.5 * fc, 40));
+    return odd > 0.2 * even ? fc / 2 : fc;
+  }
+
+  /* buf: latest samples (up to 32768). lock: {fMin, fMax} or null.
+     bAt(midi) -> B.  Returns {freq, coarse, clarity, partials, method, B} or null. */
+  function detectPitchHD(buf, sr, lock, bAt) {
+    bAt = bAt || typicalB;
+    const L = buf.length;
+    const cLen = Math.min(lock ? 16384 : 8192, L);
+    const opts = lock ? { fMin: lock.fMin, fMax: lock.fMax, threshold: 0.2 } : { fMin: 25, fMax: 4600 };
+    let coarse = yinDetect(buf.subarray(L - cLen), sr, opts);
+    if (!coarse && lock) return null;
+    if (!coarse) return null;
+    let fc = coarse.freq;
+    // long segment for spectral work
+    const wLen = Math.min(hdWindowFor(Math.min(fc, 200)), L);
+    const segLong = buf.subarray(L - wLen);
+    if (!lock || lock.fMin < 150) fc = octaveFixMissingFundamental(segLong, sr, fc);
+
+    // existing high-accuracy fundamental measurement (isolation + spectral peak)
+    let base = detectPitchFromCoarse(buf, sr, lock, fc);
+
+    // which key is this?
+    const midiGuess = lock && lock.midi ? lock.midi : nearestMidi(fc, 440, "et");
+    const bass = fc < 70 && midiGuess <= 36;      // A0..C2 region
+    // Rescue: with strong inharmonicity YIN can lock onto a wrong period. If the coarse
+    // estimate has (almost) no energy at its own fundamental and this is not a missing-
+    // fundamental bass note, re-estimate the fundamental from the spectral peaks.
+    if ((!base || base.ratio < 0.05) && !(fc < 150)) {
+      const rescued = spectralFundamentalRescue(buf.subarray(L - Math.min(8192, L)), sr, lock);
+      if (rescued) {
+        fc = rescued;
+        base = detectPitchFromCoarse(buf, sr, lock, fc);
+      }
+    }
+    let freq = base ? base.freq : fc, method = base ? base.method : 'coarse', partials = 1;
+    let B = bAt(midiGuess);
+
+    // count partials present (for the readout) and do multi-partial tracking in the bass
+    const wl = Math.min(hdWindowFor(fc), L);
+    const seg = buf.subarray(L - wl);
+    const parts = measurePartials(seg, sr, fc, 8, B);
+    const present = parts.filter(p => p && p.rel >= 0.03);
+    partials = present.length;
+    if (bass) {
+      const m1 = parts[0] ? parts[0].mag : 0;
+      const ref = Math.max(parts[1] ? parts[1].mag : 0, parts[2] ? parts[2].mag : 0, parts[3] ? parts[3].mag : 0);
+      const p1weak = m1 < 0.25 * ref;
+      const octaveFixed = Math.abs(centsBetween(fc, coarse.freq)) > 600;
+      if (p1weak || octaveFixed || !base || base.method !== 'peak') {
+        const ests = [];
+        for (let n = 2; n <= 6; n++) {
+          const p = parts[n - 1];
+          if (!p || p.rel < 0.03) continue;
+          const f1n = p.f / partialFreq(1, B, n);
+          if (Math.abs(centsBetween(f1n, fc)) < 80) ests.push(f1n);
+        }
+        if (ests.length >= 2) { freq = medianHD(ests); method = 'multi'; }
+      } else if (base && base.method === 'peak') {
+        freq = base.freq;
+      }
+    }
+    return { freq, coarse: coarse.freq, clarity: coarse.clarity, partials, method, B, midiGuess };
+  }
+
+  /* The previous detector, but starting from a supplied coarse frequency. */
+  function detectPitchFromCoarse(buf, sr, lock, fc) {
+    const L = buf.length;
+    let f0 = fc;
+    const ratioAt = f => {
+      const w = Math.min(windowFor(f), L); const seg = buf.subarray(L - w);
+      const iso = isolateFundamental(seg, sr, f, 1);
+      return { ratio: rmsOf(iso.y) / (rmsOf(seg) + 1e-12), iso, seg };
+    };
+    let info = ratioAt(f0);
+    if (info.ratio < 0.05 && f0 * 2 < 4700 && (!lock || f0 * 2 <= lock.fMax * 1.05)) {
+      const up = ratioAt(f0 * 2);
+      if (up.ratio > 0.1) { f0 = f0 * 2; info = up; }
+    }
+    let freq = f0, method = 'coarse';
+    if (info.ratio >= 0.06) {
+      const pk = spectralPeak(info.iso.y, sr, f0);
+      if (Math.abs(1200 * Math.log2(pk / f0)) < 100) { freq = pk; method = 'peak'; }
+    }
+    return { freq, method, ratio: info.ratio };
+  }
+
+
+  /* Find the fundamental as the lowest strong spectral peak that explains the spectrum:
+     candidate peaks are partials; the fundamental is the lowest peak that has a matching
+     series. Simpler robust rule: take strong peaks, and choose the lowest peak whose
+     frequency divides the others (within inharmonicity tolerance). */
+  function spectralFundamentalRescue(x, sr, lock, current) {
+    const sp = spectrumHD(x, 4), xw = windowedSeg(x), df = sr / sp.N;
+    let mx = 0; for (let k = 1; k < sp.mag.length; k++) if (sp.mag[k] > mx) mx = sp.mag[k];
+    const peaks = [];
+    const fLo = lock ? lock.fMin : 200, fHi = lock ? lock.fMax : 4700;
+    for (let k = 2; k < sp.mag.length - 2; k++) {
+      const f = k * df;
+      if (f < Math.min(fLo, 200) * 0.9 || f > Math.min(sr / 2 * 0.95, 6000)) continue;
+      if (sp.mag[k] > 0.08 * mx && sp.mag[k] >= sp.mag[k-1] && sp.mag[k] >= sp.mag[k+1] && sp.mag[k] >= sp.mag[k-2] && sp.mag[k] >= sp.mag[k+2]) {
+        const a = Math.log(sp.mag[k-1] + 1e-30), b = Math.log(sp.mag[k] + 1e-30), c = Math.log(sp.mag[k+1] + 1e-30);
+        const den = a - 2*b + c; let pp = den !== 0 ? 0.5*(a-c)/den : 0; if (!isFinite(pp) || Math.abs(pp) > 1) pp = 0;
+        peaks.push({ f: (k + pp) * df, mag: sp.mag[k] });
+      }
+    }
+    if (!peaks.length) return null;
+    // candidate fundamentals: each peak divided by n = 1..4; score by how many peaks fall on its partial series
+    let best = null;
+    const cands = [];
+    for (const pk of peaks) for (let n = 1; n <= 4; n++) {
+      const f = pk.f / n;
+      if (f < fLo * 0.97 || f > fHi * 1.03) continue;
+      cands.push(f);
+    }
+    for (const f of cands) {
+      let score = 0;
+      for (let n = 1; n <= 6; n++) {
+        const target = n * f;
+        let bestRel = 0;
+        for (const pk of peaks) {
+          const rel = pk.mag / mx;
+          if (Math.abs(pk.f / target - 1) < 0.03 + 0.004 * n) bestRel = Math.max(bestRel, rel);
+        }
+        score += bestRel;
+      }
+      // prefer candidates that explain partial 1 too
+      const p1 = peaks.reduce((s, pk) => Math.abs(pk.f / f - 1) < 0.03 ? Math.max(s, pk.mag / mx) : s, 0);
+      score += 0.5 * p1;
+      if (!best || score > best.score + 0.15 || (score > best.score - 0.15 && f < best.f * 0.97)) {
+        if (!best || score > best.score - 0.15) {
+          if (!best || score > best.score + 0.15 || f < best.f) best = { f, score };
+        }
+      }
+    }
+    return best ? best.f : null;
+  }
+
+  /* Capture one calibration note: returns {B, f1, partials:[...]} or null. */
+  function analyseCalibrationNote(buf, sr, expectedF) {
+    const L = buf.length;
+    const wl = Math.min(expectedF < 300 ? 32768 : expectedF < 1200 ? 16384 : 8192, L);
+    const seg = buf.subarray(L - wl);
+    let parts = measurePartials(seg, sr, expectedF, 8, 3e-4);
+    let fit = fitInharmonicity(parts, 0.03);
+    if (fit && fit.B > 0) {
+      // second pass with the measured B for better partial predictions
+      parts = measurePartials(seg, sr, fit.f1, 8, fit.B);
+      fit = fitInharmonicity(parts, 0.03) || fit;
+    }
+    if (!fit) return null;
+    return { B: fit.B, f1: fit.f1, used: fit.used,
+             partials: parts.map(p => p ? { n: p.n, f: p.f, rel: p.rel } : null) };
+  }
+
   return { NOTE_NAMES, MIDI_MIN, MIDI_MAX, noteName, keyNumber, isBlack, etFreq, railsbackCents,
-           targetFreq, centsBetween, nearestMidi, rms, yinDetect, windowFor,
-           isolateFundamental, spectralPeak, detectPitch };
+           targetFreq, centsBetween, nearestMidi, setCustomCurve, curveCents, rms, yinDetect, windowFor,
+           isolateFundamental, spectralPeak, detectPitch,
+           HD_SAMPLES, CAL_KEYS, measurePartials, fitInharmonicity, typicalB, buildBCurve, buildCustomStretch,
+           partialFreq, detectPitchHD, analyseCalibrationNote, hdWindowFor, medianHD };
 })();
 
 if (typeof module !== "undefined" && module.exports) module.exports = PT;
@@ -440,11 +881,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = PT;
 "use strict";
 if (typeof document !== "undefined") (function () {
   const $ = id => document.getElementById(id);
-  const LS_TUNED = "pianoTuner.tuned.v1", LS_SET = "pianoTuner.settings.v1";
+  const LS_TUNED = "pianoTuner.tuned.v1", LS_SET = "pianoTuner.settings.v1", LS_PROFILE = "pianoTuner.profile.v1", LS_MIC = "pianoTuner.mic.v1";
 
   const state = {
     a4: 440, curve: "stretch", mode: "auto", lockMidi: 69, sens: 55,
-    tuned: new Set(), running: false, toneOn: false,
+    tuned: new Set(), running: false, micId: "", profile: null, bCurve: null, lastResult: null, stabHist: [], toneOn: false,
     currentMidi: null, smoothFreq: null, lastGood: 0, hist: [], centsHist: []
   };
 
@@ -452,15 +893,46 @@ if (typeof document !== "undefined") (function () {
   try {
     const s = JSON.parse(localStorage.getItem(LS_SET) || "{}");
     if (s.a4 >= 430 && s.a4 <= 450) state.a4 = s.a4;
-    if (s.curve === "et" || s.curve === "stretch") state.curve = s.curve;
+    if (s.curve === "et" || s.curve === "stretch" || s.curve === "custom") state.curve = s.curve;
+    if (typeof s.micId === "string") state.micId = s.micId;
     if (s.mode === "lock" || s.mode === "auto") state.mode = s.mode;
     if (s.lockMidi >= 21 && s.lockMidi <= 108) state.lockMidi = s.lockMidi;
     if (typeof s.sens === "number") state.sens = s.sens;
     const t = JSON.parse(localStorage.getItem(LS_TUNED) || "[]");
     t.forEach(m => { if (m >= 21 && m <= 108) state.tuned.add(m); });
   } catch (e) {}
+  /* ---------- calibration profile ---------- */
+  function validateProfile(p) {
+    if (!p || typeof p !== "object" || !Array.isArray(p.samples)) return null;
+    const samples = p.samples.filter(s => s && s.midi >= 21 && s.midi <= 108 && isFinite(s.B) && s.B > 0)
+      .map(s => ({ midi: s.midi | 0, B: +s.B, f1: isFinite(s.f1) ? +s.f1 : null, partials: Array.isArray(s.partials) ? s.partials : undefined }));
+    if (!samples.length) return null;
+    return { version: 1, name: typeof p.name === "string" ? p.name : "My Piano", created: p.created || new Date().toISOString(), samples };
+  }
+  function applyProfile(p, save = true) {
+    state.profile = p;
+    if (p) {
+      state.bCurve = PT.buildBCurve(p.samples);
+      PT.setCustomCurve(PT.buildCustomStretch(state.bCurve, state.a4));
+      $("curveSel").querySelector('option[value="custom"]').disabled = false;
+    } else {
+      state.bCurve = null; PT.setCustomCurve(null);
+      $("curveSel").querySelector('option[value="custom"]').disabled = true;
+      if (state.curve === "custom") state.curve = "stretch";
+    }
+    if (save) { try { p ? localStorage.setItem(LS_PROFILE, JSON.stringify(p)) : localStorage.removeItem(LS_PROFILE); } catch (e) {} }
+    $("curveSel").value = state.curve;
+    updateHDInfo(null);
+    drawCalChart();
+  }
+  function bAtKey(m) { return state.bCurve ? state.bCurve[m] : PT.typicalB(m); }
+  function loadProfile() {
+    try { const p = validateProfile(JSON.parse(localStorage.getItem(LS_PROFILE) || "null")); if (p) applyProfile(p, false); } catch (e) {}
+    if (!state.profile && state.curve === "custom") state.curve = "stretch";
+  }
+
   function saveSettings() {
-    try { localStorage.setItem(LS_SET, JSON.stringify({ a4: state.a4, curve: state.curve, mode: state.mode, lockMidi: state.lockMidi, sens: state.sens })); } catch (e) {}
+    try { localStorage.setItem(LS_SET, JSON.stringify({ a4: state.a4, curve: state.curve, mode: state.mode, lockMidi: state.lockMidi, sens: state.sens, micId: state.micId })); } catch (e) {}
   }
   function saveTuned() { try { localStorage.setItem(LS_TUNED, JSON.stringify([...state.tuned])); } catch (e) {} }
 
@@ -538,6 +1010,21 @@ if (typeof document !== "undefined") (function () {
 
   /* ---------------- audio ---------------- */
   let audioCtx = null, analyser = null, stream = null, buf = null, micSource = null;
+  let hop = null, lastAudioTime = -1;
+  /* Append only the samples captured since the last read, keeping a continuous 32768-sample history. */
+  function readHistory() {
+    analyser.getFloatTimeDomainData(hop);
+    const now = audioCtx.currentTime;
+    const hopDur = hop.length / audioCtx.sampleRate;
+    let fresh = hop.length;
+    if (lastAudioTime >= 0) fresh = Math.round((now - lastAudioTime) * audioCtx.sampleRate);
+    lastAudioTime = now;
+    if (fresh <= 0) return;
+    if (fresh >= buf.length) { buf.set(hop.subarray(hop.length - buf.length)); return; }
+    const take = Math.min(fresh, hop.length);
+    buf.copyWithin(0, take);
+    buf.set(hop.subarray(hop.length - take), buf.length - take);
+  }
   let toneOsc = null, toneGain = null;
 
   /* iOS Safari only lets an AudioContext start from inside a user gesture. Create it and
@@ -563,10 +1050,18 @@ if (typeof document !== "undefined") (function () {
     }
   });
 
-  async function getMicStream() {
+  async function getMicStream(deviceId) {
+    const base = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    if (deviceId) {
+      try { return await navigator.mediaDevices.getUserMedia({ audio: { ...base, deviceId: { exact: deviceId } } }); }
+      catch (err) {
+        if (err && err.name === "NotAllowedError") throw err;
+        // device unplugged or constraints rejected: fall back to default device
+        state.micId = "";
+      }
+    }
     try {
-      return await navigator.mediaDevices.getUserMedia({ audio: {
-        echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      return await navigator.mediaDevices.getUserMedia({ audio: base });
     } catch (err) {
       // Safari may reject specific constraints (OverconstrainedError / TypeError); retry plainly
       if (err && (err.name === "OverconstrainedError" || err.name === "ConstraintNotSatisfiedError" || err.name === "TypeError")) {
@@ -574,6 +1069,25 @@ if (typeof document !== "undefined") (function () {
       }
       throw err;
     }
+  }
+  async function refreshMicList() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    try {
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput");
+      const sel = $("micSel");
+      sel.innerHTML = "";
+      const o0 = document.createElement("option"); o0.value = ""; o0.textContent = "Default microphone"; sel.appendChild(o0);
+      devs.forEach((d, i) => {
+        if (d.deviceId === "default") return;
+        const o = document.createElement("option"); o.value = d.deviceId;
+        o.textContent = d.label || ("Microphone " + (i + 1));
+        sel.appendChild(o);
+      });
+      sel.value = [...sel.options].some(o => o.value === state.micId) ? state.micId : "";
+    } catch (e) {}
+  }
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+    navigator.mediaDevices.addEventListener("devicechange", refreshMicList);
   }
 
   function showMicMsg(html) { const m = $("micMsg"); m.innerHTML = html; m.style.display = "block"; }
@@ -588,7 +1102,7 @@ if (typeof document !== "undefined") (function () {
       return;
     }
     try {
-      stream = await getMicStream();
+      stream = await getMicStream(state.micId);
     } catch (err) {
       showMicMsg("<b>Microphone permission was blocked or no microphone was found</b> (" + (err && err.name || "error") + "). " +
         "Allow microphone access for this page in the browser's site settings, then press “Start microphone” again. " +
@@ -598,6 +1112,7 @@ if (typeof document !== "undefined") (function () {
       return;
     }
     $("micMsg").style.display = "none";
+    refreshMicList();
     if (!ensureAudio()) {
       showMicMsg("<b>Web Audio is not supported in this browser.</b>");
       stream.getTracks().forEach(t => t.stop());
@@ -606,7 +1121,7 @@ if (typeof document !== "undefined") (function () {
     if (audioCtx.state === "suspended") { try { await audioCtx.resume(); } catch (e) {} }
     micSource = audioCtx.createMediaStreamSource(stream);
     analyser = audioCtx.createAnalyser();
-    analyser.fftSize = 16384;                 // 16384 samples ≈ 340–370 ms: ~9–10 periods of A0 (27.5 Hz)
+    analyser.fftSize = 32768;                 // 32768 samples ≈ 0.68–0.74 s: ~19 periods of A0 (27.5 Hz)
     analyser.smoothingTimeConstant = 0;
     micSource.connect(analyser);              // not connected to output: no feedback
     buf = new Float32Array(analyser.fftSize);
@@ -653,13 +1168,16 @@ if (typeof document !== "undefined") (function () {
       if (state.mode === "lock") {
         const tf = PT.targetFreq(state.lockMidi, state.a4, state.curve);
         // search ± ~5.5 semitones around the locked key so overtones/other strings don't pull the reading
-        result = PT.detectPitch(buf, sr, { fMin: tf * Math.pow(2, -5.5/12), fMax: tf * Math.pow(2, 5.5/12) });
+        result = PT.detectPitchHD(buf, sr, { fMin: tf * Math.pow(2, -5.5/12), fMax: tf * Math.pow(2, 5.5/12), midi: state.lockMidi }, bAtKey);
         if (result && Math.abs(PT.centsBetween(result.freq, tf)) > 560) result = null;
       } else {
-        result = PT.detectPitch(buf, sr, null);
+        result = PT.detectPitchHD(buf, sr, null, bAtKey);
       }
       if (result && result.clarity < 0.5) result = null;
     }
+
+    state.lastResult = result;
+    if (cal.active) calibrationTick(result, db);
 
     const now = performance.now();
     if (result) {
@@ -679,6 +1197,8 @@ if (typeof document !== "undefined") (function () {
       state.currentMidi = midi;
       const target = PT.targetFreq(midi, state.a4, state.curve);
       const cents = PT.centsBetween(f, target);
+      lastCents = cents;
+      state.stabHist.push(cents); if (state.stabHist.length > 20) state.stabHist.shift();
       updateReadout({ midi, f, target, cents, held: !result });
       drawMeter(cents);
       state.centsHist.push(Math.max(-50, Math.min(50, cents)));
@@ -687,11 +1207,15 @@ if (typeof document !== "undefined") (function () {
       updateReadout(null);
       drawMeter(null);
       state.centsHist.push(null);
+      lastCents = null; state.stabHist = [];
     }
     if (state.centsHist.length > 240) state.centsHist.shift();
     refreshKeyboard();
     drawTrace();
+    drawStrobe(state.smoothFreq != null ? lastCents : null);
+    updateHDInfo(state.smoothFreq != null ? lastCents : null);
   }
+  let lastCents = null;
 
   function fmtCents(c) { const v = Math.abs(c) < 0.05 ? 0 : c; return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1) + " ¢"; }
   function zoneColor(c) { const a = Math.abs(c); return a <= 2 ? "#2fd36b" : a <= 10 ? "#f5b731" : "#ef4b4b"; }
@@ -731,8 +1255,55 @@ if (typeof document !== "undefined") (function () {
     return n.replace("♯", "<span style='font-size:.55em;vertical-align:.5em'>♯</span>") + "<sup>" + (Math.floor(m / 12) - 1) + "</sup>";
   }
   function showStretch(m) {
-    const c = PT.railsbackCents(m);
-    $("stretchVal").textContent = state.curve === "stretch" ? fmtCents(c) : "0.0 ¢";
+    $("stretchVal").textContent = fmtCents(PT.curveCents(m, state.curve));
+  }
+  const CURVE_NAMES = { stretch: "Railsback stretch", custom: "Custom (My Piano)", et: "Equal temperament" };
+  function updateHDInfo(cents) {
+    $("hdCurve").textContent = CURVE_NAMES[state.curve] || state.curve;
+    const m = state.mode === "lock" ? state.lockMidi : state.currentMidi;
+    if (m == null) { $("hdB").textContent = "B = —"; } else {
+      const b = bAtKey(m);
+      $("hdB").textContent = "B = " + b.toFixed(b < 0.001 ? 6 : 5) + (state.bCurve ? "" : " (typical)");
+    }
+    const r = state.lastResult;
+    $("hdPartials").textContent = (cents != null && r) ? String(r.partials) : "—";
+    $("hdMethod").textContent = (cents != null && r) ? (r.method === "multi" ? "multi-partial (bass)" : r.method === "peak" ? "fundamental" : "coarse") : "—";
+    const h = state.stabHist;
+    if (cents != null && h.length >= 5) {
+      const mean = h.reduce((a, b) => a + b, 0) / h.length;
+      const sd = Math.sqrt(h.reduce((a, b) => a + (b - mean) * (b - mean), 0) / h.length);
+      $("hdStab").textContent = sd < 0.3 ? "steady (±" + sd.toFixed(2) + " ¢)" : sd < 1.5 ? "settling (±" + sd.toFixed(2) + " ¢)" : "moving (±" + sd.toFixed(1) + " ¢)";
+    } else $("hdStab").textContent = "—";
+  }
+
+  /* ---------- strobe / fine ±5 ¢ bar ---------- */
+  const strobe = $("strobe");
+  let strobePhase = 0, strobeLast = 0;
+  function drawStrobe(cents) {
+    const { ctx, w, h } = fitCanvas(strobe);
+    const now = performance.now(); const dt = Math.min(0.1, (now - strobeLast) / 1000 || 0); strobeLast = now;
+    ctx.clearRect(0, 0, w, h);
+    // fine scale background: ±5 cents across the width
+    const x = c => w / 2 + (Math.max(-5, Math.min(5, c)) / 5) * (w / 2 - 8);
+    ctx.fillStyle = "rgba(47,211,107,.12)"; ctx.fillRect(x(-1), 0, x(1) - x(-1), h);
+    ctx.strokeStyle = "#2b3240"; ctx.fillStyle = "#6b7686"; ctx.font = "10px system-ui, sans-serif"; ctx.textAlign = "center";
+    for (let c = -5; c <= 5; c++) {
+      ctx.beginPath(); ctx.moveTo(x(c), h - 8); ctx.lineTo(x(c), h); ctx.stroke();
+      if (c % 1 === 0 && Math.abs(c) !== 5) ctx.fillText((c > 0 ? "+" : c < 0 ? "−" : "") + Math.abs(c), x(c), 9);
+    }
+    // moving bands: drift speed proportional to cents (sharp -> right, flat -> left); still at 0
+    const period = 28;
+    if (cents != null) strobePhase = (strobePhase + cents * 14 * dt) % period;
+    const locked = cents != null && Math.abs(cents) < 0.15;
+    ctx.fillStyle = cents == null ? "rgba(120,130,145,.25)" : locked ? "rgba(47,211,107,.85)" : Math.abs(cents) <= 2 ? "rgba(47,211,107,.55)" : Math.abs(cents) <= 10 ? "rgba(245,183,49,.6)" : "rgba(239,75,75,.6)";
+    for (let bx = -period + ((strobePhase % period) + period) % period; bx < w; bx += period) ctx.fillRect(bx, 12, period / 2, h - 22);
+    // fine needle
+    if (cents != null) {
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x(cents), 10); ctx.lineTo(x(cents), h - 2); ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h); ctx.stroke();
   }
 
   function updateLevel(db) {
@@ -837,6 +1408,156 @@ if (typeof document !== "undefined") (function () {
     }
   }
 
+
+  /* ---------------- calibration ("Calibrate My Piano") ---------------- */
+  const cal = { active: false, idx: 0, results: {}, skipped: {}, cand: null, candSince: 0, lastCapture: 0, cooldownUntil: 0 };
+
+  function calStatus(t) { $("calStatus").textContent = t; }
+  function renderCalSteps() {
+    const box = $("calSteps"); box.innerHTML = "";
+    PT.CAL_KEYS.forEach((m, i) => {
+      const d = document.createElement("div");
+      const r = cal.results[m];
+      d.className = "cal-step" + (i === cal.idx ? " cur" : "") + (r ? " done" : "") + (cal.skipped[m] && !r ? " skip" : "");
+      d.innerHTML = "<b>" + PT.noteName(m, true) + "</b><span class='b'>" + (r ? "B = " + r.B.toFixed(6) : cal.skipped[m] ? "skipped" : "—") + "</span>";
+      d.onclick = () => { cal.idx = i; cal.cand = null; renderCalSteps(); updateCalKey(); };
+      box.appendChild(d);
+    });
+    const n = Object.keys(cal.results).length;
+    $("calSummary").textContent = n + " of " + PT.CAL_KEYS.length + " sample keys measured" +
+      (state.profile ? " · saved profile: " + state.profile.samples.length + " keys (" + new Date(state.profile.created).toLocaleDateString() + ")" : "");
+  }
+  function updateCalKey() {
+    const m = PT.CAL_KEYS[cal.idx];
+    $("calKey").textContent = PT.noteName(m, true);
+    calStatus(state.running ? "Strike " + PT.noteName(m, true) + " and let it ring…" : "Press “Start microphone”, then strike " + PT.noteName(m, true) + ".");
+  }
+  function openCal() {
+    $("calPanel").hidden = false; cal.active = true;
+    // preload existing profile measurements
+    if (state.profile) state.profile.samples.forEach(s => { if (PT.CAL_KEYS.includes(s.midi) && !cal.results[s.midi]) cal.results[s.midi] = { B: s.B, f1: s.f1, partials: s.partials }; });
+    renderCalSteps(); updateCalKey(); drawCalChart();
+    $("calPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function closeCal() { cal.active = false; $("calPanel").hidden = true; }
+
+  function captureCalibration(manual) {
+    const m = PT.CAL_KEYS[cal.idx];
+    const expected = PT.etFreq(m, state.a4);
+    const a = PT.analyseCalibrationNote(buf, audioCtx ? audioCtx.sampleRate : 48000, expected);
+    if (!a || !(a.B > 0) || a.B > 0.05) { calStatus("Couldn't measure " + PT.noteName(m, true) + " cleanly. Strike it again, a bit louder."); return false; }
+    if (a.used < 3) { calStatus("Too few clear partials for " + PT.noteName(m, true) + ". Strike it again."); return false; }
+    cal.results[m] = { B: a.B, f1: a.f1, partials: a.partials.filter(Boolean).map(p => ({ n: p.n, f: +p.f.toFixed(3) })) };
+    delete cal.skipped[m];
+    cal.lastCapture = performance.now(); cal.cooldownUntil = cal.lastCapture + 1500; cal.cand = null;
+    // advance to next unmeasured key
+    let next = -1;
+    for (let k = 1; k <= PT.CAL_KEYS.length; k++) { const j = (cal.idx + k) % PT.CAL_KEYS.length; if (!cal.results[PT.CAL_KEYS[j]]) { next = j; break; } }
+    const msg = "✓ Captured " + PT.noteName(m, true) + ": B = " + a.B.toFixed(6) + " from " + a.used + " partials.";
+    if (next >= 0) cal.idx = next;
+    renderCalSteps(); updateCalKey(); drawCalChart();
+    calStatus(msg + (next >= 0 ? " Now strike " + PT.noteName(PT.CAL_KEYS[cal.idx], true) + "." : " All sample keys measured — press “Build custom curve”."));
+    return true;
+  }
+
+  function calibrationTick(result, db) {
+    if (performance.now() < cal.cooldownUntil) return;
+    const m = PT.CAL_KEYS[cal.idx];
+    if (!result) { if (performance.now() - cal.lastSeen > 400) cal.cand = null; return; }
+    const expected = PT.etFreq(m, state.a4);
+    const off = Math.abs(PT.centsBetween(result.freq, expected));
+    cal.lastSeen = performance.now();
+    if (off > 60) {
+      const near = PT.nearestMidi(result.freq, state.a4, "et");
+      if (near !== m) calStatus("Hearing " + PT.noteName(near, true) + " — please strike " + PT.noteName(m, true) + ".");
+      cal.cand = null; return;
+    }
+    const now = performance.now();
+    if (cal.cand == null) { cal.cand = result.freq; cal.candSince = now; calStatus("Hearing " + PT.noteName(m, true) + "… hold on."); return; }
+    if (now - cal.candSince > 700) captureCalibration(false);
+  }
+
+  function buildProfile() {
+    const samples = Object.keys(cal.results).map(k => ({ midi: +k, B: cal.results[k].B, f1: cal.results[k].f1, partials: cal.results[k].partials })).sort((a, b) => a.midi - b.midi);
+    if (samples.length < 2) { calStatus("Measure at least 2 sample keys before building the curve."); return; }
+    applyProfile({ version: 1, name: "My Piano", created: new Date().toISOString(), samples });
+    state.curve = "custom"; saveSettings(); $("curveSel").value = "custom";
+    calStatus("✓ Custom curve built from " + samples.length + " keys and selected as the tuning curve.");
+    renderCalSteps();
+    if (!state.running) updateReadout(null);
+  }
+
+  function drawCalChart() {
+    const c = $("calChart"); if (!c || $("calPanel").hidden) return;
+    const { ctx, w, h } = fitCanvas(c);
+    ctx.clearRect(0, 0, w, h);
+    const padL = 44, padR = 44, padT = 16, padB = 24;
+    const X = m => padL + (m - 21) / 87 * (w - padL - padR);
+    // left axis: log B
+    const bLo = 5e-5, bHi = 3e-2;
+    const YB = b => padT + (1 - (Math.log(Math.max(bLo, Math.min(bHi, b))) - Math.log(bLo)) / (Math.log(bHi) - Math.log(bLo))) * (h - padT - padB);
+    // right axis: stretch cents
+    const cLo = -30, cHi = 50;
+    const YC = v => padT + (1 - (Math.max(cLo, Math.min(cHi, v)) - cLo) / (cHi - cLo)) * (h - padT - padB);
+    ctx.strokeStyle = "#2b3240"; ctx.fillStyle = "#8b95a6"; ctx.font = "10px system-ui, sans-serif";
+    for (const m of [21, 33, 45, 57, 69, 81, 93, 105]) { ctx.textAlign = "center"; ctx.fillText(PT.noteName(m, true), X(m), h - 8); }
+    for (const b of [1e-4, 1e-3, 1e-2]) { ctx.textAlign = "right"; ctx.fillText(b.toExponential(0), padL - 4, YB(b) + 3); ctx.beginPath(); ctx.moveTo(padL, YB(b)); ctx.lineTo(w - padR, YB(b)); ctx.stroke(); }
+    for (const v of [-20, 0, 20, 40]) { ctx.textAlign = "left"; ctx.fillText((v > 0 ? "+" : "") + v + "¢", w - padR + 4, YC(v) + 3); }
+    const line = (fn, Y, color, dash) => {
+      ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.setLineDash(dash || []); ctx.beginPath();
+      for (let m = 21; m <= 108; m++) { const y = Y(fn(m)); if (m === 21) ctx.moveTo(X(m), y); else ctx.lineTo(X(m), y); }
+      ctx.stroke(); ctx.setLineDash([]);
+    };
+    line(m => PT.typicalB(m), YB, "#556070", [4, 4]);
+    if (state.bCurve) line(m => state.bCurve[m], YB, "#4aa3ff");
+    line(m => PT.railsbackCents(m), YC, "#8a6d1f", [4, 4]);
+    if (state.bCurve) line(m => PT.buildCustomStretch(state.bCurve, state.a4)[m], YC, "#2fd36b");
+    // measured samples
+    const src = Object.keys(cal.results).length ? Object.keys(cal.results).map(k => ({ midi: +k, B: cal.results[k].B })) : (state.profile ? state.profile.samples : []);
+    ctx.fillStyle = "#f5b731";
+    for (const s of src) { ctx.beginPath(); ctx.arc(X(s.midi), YB(s.B), 4.5, 0, Math.PI * 2); ctx.fill(); }
+    ctx.textAlign = "left"; ctx.fillStyle = "#4aa3ff"; ctx.fillText("B(k) custom", padL + 6, padT + 10);
+    ctx.fillStyle = "#556070"; ctx.fillText("B typical", padL + 90, padT + 10);
+    ctx.fillStyle = "#2fd36b"; ctx.fillText("custom stretch", padL + 150, padT + 10);
+    ctx.fillStyle = "#8a6d1f"; ctx.fillText("Railsback", padL + 240, padT + 10);
+  }
+
+  $("calBtn").onclick = () => $("calPanel").hidden ? openCal() : closeCal();
+  $("calClose").onclick = closeCal;
+  $("calCapture").onclick = () => { if (!state.running || !buf) { calStatus("Start the microphone first."); return; } captureCalibration(true); };
+  $("calRestrike").onclick = () => { const m = PT.CAL_KEYS[cal.idx]; delete cal.results[m]; cal.cooldownUntil = 0; cal.cand = null; renderCalSteps(); updateCalKey(); drawCalChart(); };
+  $("calSkip").onclick = () => { cal.skipped[PT.CAL_KEYS[cal.idx]] = true; cal.idx = (cal.idx + 1) % PT.CAL_KEYS.length; cal.cand = null; renderCalSteps(); updateCalKey(); };
+  $("calPrev").onclick = () => { cal.idx = (cal.idx - 1 + PT.CAL_KEYS.length) % PT.CAL_KEYS.length; cal.cand = null; renderCalSteps(); updateCalKey(); };
+  $("calBuild").onclick = buildProfile;
+  $("calExport").onclick = () => {
+    const p = state.profile || (Object.keys(cal.results).length ? { version: 1, name: "My Piano", created: new Date().toISOString(),
+      samples: Object.keys(cal.results).map(k => ({ midi: +k, B: cal.results[k].B, f1: cal.results[k].f1 })) } : null);
+    if (!p) { calStatus("Nothing to export yet — measure some keys first."); return; }
+    const blob = new Blob([JSON.stringify(p, null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "piano-profile.json";
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  };
+  $("calImport").onclick = () => $("calFile").click();
+  $("calFile").onchange = e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => {
+      try {
+        const p = validateProfile(JSON.parse(rd.result));
+        if (!p) throw new Error("no samples");
+        cal.results = {}; p.samples.forEach(s => { cal.results[s.midi] = { B: s.B, f1: s.f1, partials: s.partials }; });
+        applyProfile(p); state.curve = "custom"; saveSettings(); $("curveSel").value = "custom";
+        renderCalSteps(); calStatus("✓ Imported profile with " + p.samples.length + " keys; Custom (My Piano) selected.");
+      } catch (err) { calStatus("That file isn't a valid piano profile JSON."); }
+    };
+    rd.readAsText(f); e.target.value = "";
+  };
+  $("calClear").onclick = () => {
+    if (!confirm("Clear the saved piano calibration profile?")) return;
+    cal.results = {}; cal.skipped = {}; applyProfile(null); saveSettings(); renderCalSteps(); calStatus("Profile cleared.");
+    if (!state.running) updateReadout(null);
+  };
+
   /* ---------------- events ---------------- */
   $("micBtn").onclick = startMic;
   $("autoBtn").onclick = () => setMode("auto");
@@ -844,7 +1565,7 @@ if (typeof document !== "undefined") (function () {
   $("toneBtn").onclick = () => state.toneOn ? stopTone(false) : startTone();
   $("markBtn").onclick = $("markBtn2").onclick = () => toggleTuned(state.mode === "lock" ? state.lockMidi : state.currentMidi);
   $("resetBtn").onclick = () => { if (state.tuned.size === 0 || confirm("Clear all tuned marks?")) { state.tuned.clear(); saveTuned(); refreshKeyboard(); } };
-  $("curveSel").onchange = e => { state.curve = e.target.value; saveSettings(); if (state.toneOn) startTone(); if (!state.running) updateReadout(null); };
+  $("curveSel").onchange = e => { state.curve = e.target.value; if (state.curve === "custom" && !state.profile) state.curve = "stretch"; saveSettings(); if (state.toneOn) startTone(); if (!state.running) updateReadout(null); };
   $("a4").onchange = e => {
     let v = parseFloat(e.target.value); if (!(v >= 430 && v <= 450)) v = 440;
     state.a4 = v; e.target.value = v.toFixed(1); saveSettings(); if (state.toneOn) startTone(); if (!state.running) updateReadout(null);
@@ -864,7 +1585,12 @@ if (typeof document !== "undefined") (function () {
   /* ---------------- init ---------------- */
   $("curveSel").value = state.curve; $("a4").value = state.a4.toFixed(1); $("sens").value = state.sens;
   if (state.mode === "lock") state.currentMidi = state.lockMidi;
-  updateModeUI(); refreshKeyboard(); updateReadout(null); updateLevel(-90);
+  loadProfile(); refreshMicList();
+  updateModeUI(); refreshKeyboard(); updateReadout(null); updateLevel(-90); updateHDInfo(null); drawStrobe(null);
+  $("micSel").onchange = async e => {
+    state.micId = e.target.value; saveSettings();
+    if (state.running) { stopMic(); await startMic(); }
+  };
   drawMeter(null); drawTrace();
 })();
 </script>
