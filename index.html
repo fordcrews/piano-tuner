@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Piano Tuner">
+<meta name="theme-color" content="#0d0f13">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Piano Tuner – 88 Keys</title>
+<style>
+  :root { --bg:#0d0f13; --panel:#161a22; --panel2:#1d222c; --line:#2b3240; --text:#f2f4f8; --muted:#9aa4b5;
+          --green:#2fd36b; --amber:#f5b731; --red:#ef4b4b; --accent:#4aa3ff; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  button, select, input, .wk, .bk, a { touch-action: manipulation; }
+  button, select { min-height: 40px; }
+  button { -webkit-user-select: none; user-select: none; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  body { padding: 10px 14px 16px; min-height:100vh; min-height:100dvh;
+         padding-top: calc(10px + env(safe-area-inset-top, 0px));
+         padding-left: calc(14px + env(safe-area-inset-left, 0px));
+         padding-right: calc(14px + env(safe-area-inset-right, 0px));
+         padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+  header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:10px; }
+  h1 { font-size:20px; margin:0; font-weight:700; letter-spacing:.3px; }
+  h1 small { color:var(--muted); font-weight:400; font-size:13px; margin-left:6px; }
+  button, select, input[type=range] { font: inherit; }
+  button { background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 12px; cursor:pointer; }
+  button:hover { border-color:#4a5568; }
+  button.on { background:#1f4f8f; border-color:var(--accent); }
+  button.primary { background:#1d7a43; border-color:#2fd36b; font-weight:600; }
+  button.primary.live { background:#7a1d1d; border-color:#ef4b4b; }
+  select { background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
+  label.ctl { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:14px; }
+  .spacer { flex:1; }
+  .main { display:grid; grid-template-columns: 1.1fr 1.6fr 1fr; gap:12px; }
+  @media (max-width: 980px) { .main { grid-template-columns: 1fr; } }
+  @media (max-width: 600px) {
+    body { padding-left: calc(8px + env(safe-area-inset-left, 0px)); padding-right: calc(8px + env(safe-area-inset-right, 0px)); }
+    header { gap: 8px; }
+    h1 { font-size: 18px; width: 100%; }
+    #micBtn { width: 100%; min-height: 48px; font-size: 17px; }
+    label.ctl { flex-wrap: wrap; }
+    button { min-height: 44px; padding: 8px 12px; }
+    select, #a4 { min-height: 44px; font-size: 16px; }   /* 16px avoids iOS zoom-on-focus */
+    #a4 { width: 84px !important; }
+    #noteName { font-size: 84px; }
+    .panel { padding: 12px; }
+    .kb-wrap { padding: 6px; margin-left: -2px; margin-right: -2px; -webkit-overflow-scrolling: touch; }
+    #keyboard { min-width: 936px; height: 132px; }
+    .wk { height: 124px; } .bk { height: 78px; }
+    .hint { font-size: 12.5px; }
+  }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .note-row { display:flex; align-items:baseline; justify-content:center; gap:14px; }
+  #noteName { font-size:96px; font-weight:800; line-height:1; letter-spacing:-2px; font-variant-numeric: tabular-nums; }
+  #noteName sup { font-size:44px; top:-.7em; }
+  #keyNum { color:var(--muted); font-size:18px; }
+  #modeBadge { display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid var(--line); color:var(--muted); margin-top:6px; }
+  #modeBadge.lock { color:#fff; background:#1f4f8f; border-color:var(--accent); }
+  .stats { display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; margin-top:14px; text-align:center; }
+  .stats div { background:var(--panel2); border-radius:8px; padding:8px 4px; }
+  .stats .lbl { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.6px; }
+  .stats .val { font-size:22px; font-weight:700; font-variant-numeric: tabular-nums; margin-top:2px; white-space:nowrap; }
+  #centsVal { font-size:52px; font-weight:800; text-align:center; font-variant-numeric: tabular-nums; line-height:1.1; }
+  #status { text-align:center; font-size:20px; font-weight:600; margin-top:4px; min-height:26px; color:var(--muted); }
+  #meter { width:100%; height:150px; display:block; margin-top:6px; }
+  #trace { width:100%; height:90px; display:block; background:#0b0d11; border-radius:8px; margin-top:8px; }
+  .side h2 { font-size:14px; margin:0 0 8px; color:var(--muted); text-transform:uppercase; letter-spacing:.7px; }
+  .side .row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  .progress { height:10px; background:#0b0d11; border-radius:6px; overflow:hidden; border:1px solid var(--line); }
+  .progress > div { height:100%; width:0; background:var(--green); transition: width .2s; }
+  #levelWrap { height:8px; background:#0b0d11; border-radius:6px; overflow:hidden; border:1px solid var(--line); flex:1; min-width:80px; position:relative; }
+  #level { height:100%; width:0; background:var(--accent); }
+  #gateMark { position:absolute; top:-2px; bottom:-2px; width:2px; background:#fff; }
+  kbd { background:#0b0d11; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 5px; font-size:12px; }
+  .kb-wrap { margin-top:12px; overflow-x:auto; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:10px; }
+  #keyboard { position:relative; height:150px; min-width:1040px; user-select:none; }
+  .wk, .bk { position:absolute; top:0; cursor:pointer; border:1px solid #000; }
+  .wk { height:140px; background:#f4f4f0; color:#222; border-radius:0 0 4px 4px; }
+  .bk { height:88px; background:#111; color:#eee; z-index:2; border-radius:0 0 3px 3px; }
+  .wk .lbl, .bk .lbl { position:absolute; bottom:4px; left:0; right:0; text-align:center; font-size:10px; pointer-events:none; }
+  .bk .lbl { font-size:8px; }
+  .wk.tuned { background:#b9ecc9; } .bk.tuned { background:#1d6b3a; }
+  .wk.target { box-shadow: inset 0 0 0 4px var(--accent); }
+  .bk.target { box-shadow: inset 0 0 0 3px var(--accent); background:#1f4f8f; }
+  .wk.tuned.target { background:#b9ecc9; } .bk.tuned.target { background:#1d6b3a; }
+  .dot { position:absolute; top:4px; left:50%; transform:translateX(-50%); width:7px; height:7px; border-radius:50%; background:var(--green); display:none; pointer-events:none; }
+  .tuned .dot { display:block; }
+  .hint { color:var(--muted); font-size:13px; margin-top:10px; line-height:1.5; }
+  #micMsg { display:none; margin-top:10px; padding:10px 12px; border-radius:8px; background:#3a1d1d; border:1px solid var(--red); font-size:14px; line-height:1.5; }
+  #micMsg code { background:#0b0d11; padding:1px 5px; border-radius:4px; }
+  .legend { display:flex; gap:14px; font-size:12px; color:var(--muted); margin-top:6px; flex-wrap:wrap; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎹 Piano Tuner <small>88 keys · A0–C8</small></h1>
+  <button id="micBtn" class="primary">Start microphone</button>
+  <div class="spacer"></div>
+  <label class="ctl">Mode
+    <button id="autoBtn" class="on">Auto-detect</button>
+    <button id="lockBtn">Lock to key</button>
+  </label>
+  <label class="ctl">Curve
+    <select id="curveSel">
+      <option value="stretch" selected>Railsback stretch</option>
+      <option value="et">Equal temperament</option>
+    </select>
+  </label>
+  <label class="ctl">A4
+    <input id="a4" type="number" min="430" max="450" step="0.1" value="440.0" style="width:76px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px"> Hz
+  </label>
+</header>
+
+<div class="main">
+  <section class="panel" style="text-align:center">
+    <div class="note-row"><div id="noteName">—</div></div>
+    <div id="keyNum">&nbsp;</div>
+    <div><span id="modeBadge">AUTO-DETECT</span></div>
+    <div class="stats">
+      <div><div class="lbl">Detected</div><div class="val" id="detHz">—</div></div>
+      <div><div class="lbl">Target</div><div class="val" id="tgtHz">—</div></div>
+      <div><div class="lbl">Stretch</div><div class="val" id="stretchVal">—</div></div>
+    </div>
+    <div class="row" style="display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap">
+      <button id="toneBtn">▶ Reference tone</button>
+      <button id="markBtn">✓ Mark tuned</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div id="centsVal">— ¢</div>
+    <div id="status">Press “Start microphone”</div>
+    <canvas id="meter" width="900" height="150"></canvas>
+    <canvas id="trace" width="900" height="90"></canvas>
+  </section>
+
+  <section class="panel side">
+    <h2>Tuned checklist</h2>
+    <div class="row"><b id="progText" style="font-size:22px">0 / 88</b><span style="color:var(--muted);font-size:13px">keys tuned</span></div>
+    <div class="progress"><div id="progBar"></div></div>
+    <div class="row" style="margin-top:8px">
+      <button id="markBtn2">✓ Toggle tuned for current key</button>
+      <button id="resetBtn">Reset</button>
+    </div>
+    <h2 style="margin-top:12px">Input level</h2>
+    <div class="row">
+      <div id="levelWrap"><div id="level"></div><div id="gateMark"></div></div>
+      <span id="levelDb" style="font-size:12px;color:var(--muted);min-width:58px;text-align:right">— dB</span>
+    </div>
+    <div class="row">
+      <label class="ctl" style="flex:1">Sensitivity <input id="sens" type="range" min="0" max="100" value="55" style="flex:1"></label>
+    </div>
+    <div class="hint" style="margin-top:4px">
+      Click a key to lock onto it; <kbd>←</kbd> <kbd>→</kbd> step one key, <kbd>Shift</kbd>+arrows one octave.
+      <kbd>L</kbd> lock/auto, <kbd>M</kbd> mark tuned, <kbd>T</kbd> reference tone.
+      Double-click a key to toggle it tuned.
+    </div>
+  </section>
+</div>
+
+<div class="kb-wrap">
+  <div id="keyboard"></div>
+  <div class="legend">
+    <span><i style="background:#f4f4f0"></i>untuned</span>
+    <span><i style="background:#b9ecc9"></i>marked tuned</span>
+    <span><i style="background:var(--accent)"></i>target key (blue outline)</span>
+  </div>
+</div>
+
+<div id="micMsg"></div>
+<div class="hint">
+  Microphone access needs a secure page: open this file from <b>http://localhost</b> or <b>https://</b>.
+  If the mic is blocked when opening the file directly (common in Chrome), run
+  <code>python -m http.server 8000</code> in this folder and open <code>http://localhost:8000/piano-tuner.html</code>.
+  Firefox usually allows the mic from <code>file://</code>.
+  The Railsback stretch is an average curve (about −18 ¢ at A0, near 0 ¢ around the middle, about +25 ¢ at C8); every piano differs slightly.
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+ * Piano Tuner core  (pure math, no DOM – also testable in Node.js)
+ * ===================================================================== */
+const PT = (() => {
+  const NOTE_NAMES = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+  const NOTE_ASCII = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+  const MIDI_MIN = 21, MIDI_MAX = 108; // A0 .. C8
+
+  function noteName(midi, ascii) {
+    const n = (ascii ? NOTE_ASCII : NOTE_NAMES)[midi % 12];
+    return n + (Math.floor(midi / 12) - 1);
+  }
+  const keyNumber = midi => midi - 20;            // A0 = key 1, A4 = key 49, C8 = key 88
+  const isBlack = midi => [1,3,6,8,10].includes(midi % 12);
+
+  function etFreq(midi, a4) { return a4 * Math.pow(2, (midi - 69) / 12); }
+
+  /* Average Railsback stretch curve, cents relative to equal temperament.
+     Anchor points interpolated with a monotone cubic (Fritsch–Carlson). */
+  const RB_MIDI  = [21, 24, 28, 33, 36, 40, 45, 48, 52, 57, 60, 64, 69, 72, 76, 81, 84, 88, 93, 96, 100, 105, 108];
+  const RB_CENTS = [-18,-16,-13,-10, -8, -6, -4, -3, -2, -1,  0,  0,  0,  0,  1,  2,  3,  5,  8, 11, 15,  21,  25];
+  function monotoneTangents(x, y) {
+    const n = x.length, d = [], m = new Array(n);
+    for (let i = 0; i < n - 1; i++) d[i] = (y[i+1] - y[i]) / (x[i+1] - x[i]);
+    m[0] = d[0]; m[n-1] = d[n-2];
+    for (let i = 1; i < n - 1; i++) m[i] = (d[i-1] * d[i] <= 0) ? 0 : (d[i-1] + d[i]) / 2;
+    for (let i = 0; i < n - 1; i++) {
+      if (d[i] === 0) { m[i] = 0; m[i+1] = 0; continue; }
+      const a = m[i] / d[i], b = m[i+1] / d[i], s = a*a + b*b;
+      if (s > 9) { const t = 3 / Math.sqrt(s); m[i] = t * a * d[i]; m[i+1] = t * b * d[i]; }
+    }
+    return m;
+  }
+  const RB_M = monotoneTangents(RB_MIDI, RB_CENTS);
+  function railsbackCents(midi) {
+    if (midi <= RB_MIDI[0]) return RB_CENTS[0];
+    if (midi >= RB_MIDI[RB_MIDI.length-1]) return RB_CENTS[RB_CENTS.length-1];
+    let i = 0; while (RB_MIDI[i+1] < midi) i++;
+    const h = RB_MIDI[i+1] - RB_MIDI[i], t = (midi - RB_MIDI[i]) / h;
+    const h00 = 2*t*t*t - 3*t*t + 1, h10 = t*t*t - 2*t*t + t, h01 = -2*t*t*t + 3*t*t, h11 = t*t*t - t*t;
+    return h00*RB_CENTS[i] + h10*h*RB_M[i] + h01*RB_CENTS[i+1] + h11*h*RB_M[i+1];
+  }
+  function targetFreq(midi, a4, curve) {
+    const f = etFreq(midi, a4);
+    return curve === "stretch" ? f * Math.pow(2, railsbackCents(midi) / 1200) : f;
+  }
+  const centsBetween = (f, ref) => 1200 * Math.log2(f / ref);
+
+  /* Nearest key for a detected frequency, taking the chosen curve into account. */
+  function nearestMidi(freq, a4, curve) {
+    let best = MIDI_MIN, bestAbs = Infinity;
+    for (let m = MIDI_MIN; m <= MIDI_MAX; m++) {
+      const c = Math.abs(centsBetween(freq, targetFreq(m, a4, curve)));
+      if (c < bestAbs) { bestAbs = c; best = m; }
+    }
+    return best;
+  }
+
+  function rms(buf) { let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i]*buf[i]; return Math.sqrt(s / buf.length); }
+
+  /* Remove DC offset in place-copy. */
+  function removeDC(buf) {
+    let mean = 0; for (let i = 0; i < buf.length; i++) mean += buf[i]; mean /= buf.length;
+    const out = new Float32Array(buf.length);
+    for (let i = 0; i < buf.length; i++) out[i] = buf[i] - mean;
+    return out;
+  }
+
+  /* ---------------- YIN pitch detection ----------------
+     Returns { freq, clarity } or null.
+     opts: fMin, fMax, threshold (default 0.15) */
+  function yinDetect(input, sr, opts = {}) {
+    const x = removeDC(input);
+    const N = x.length;
+    const fMin = opts.fMin || 25, fMax = opts.fMax || 4600;
+    const threshold = opts.threshold ?? 0.15;
+    const W = N >> 1;                                  // integration window
+    let tauMax = Math.min(W - 1, Math.floor(sr / fMin));
+    let tauMin = Math.max(2, Math.floor(sr / fMax));
+    const d = new Float64Array(tauMax + 2);
+
+    // difference function
+    for (let tau = 1; tau <= tauMax + 1; tau++) {
+      let sum = 0;
+      for (let j = 0; j < W; j++) { const diff = x[j] - x[j + tau]; sum += diff * diff; }
+      d[tau] = sum;
+    }
+    // cumulative mean normalized difference
+    const cm = new Float64Array(tauMax + 2);
+    cm[0] = 1;
+    let running = 0;
+    for (let tau = 1; tau <= tauMax + 1; tau++) {
+      running += d[tau];
+      cm[tau] = running > 0 ? d[tau] * tau / running : 1;
+    }
+    // absolute threshold: first dip below threshold, walk to its local minimum
+    let tauEst = -1;
+    for (let tau = tauMin; tau <= tauMax; tau++) {
+      if (cm[tau] < threshold) {
+        while (tau + 1 <= tauMax && cm[tau + 1] < cm[tau]) tau++;
+        tauEst = tau; break;
+      }
+    }
+    if (tauEst < 0) {  // no dip under threshold: take global minimum if reasonably periodic
+      let best = Infinity;
+      for (let tau = tauMin; tau <= tauMax; tau++) if (cm[tau] < best) { best = cm[tau]; tauEst = tau; }
+      if (best > 0.45) return null;
+    }
+    // parabolic interpolation around the minimum
+    let better = tauEst;
+    if (tauEst > 1 && tauEst < tauMax + 1) {
+      const s0 = cm[tauEst - 1], s1 = cm[tauEst], s2 = cm[tauEst + 1];
+      const denom = 2 * (2 * s1 - s2 - s0);
+      if (denom !== 0) {
+        const adj = (s2 - s0) / denom;
+        if (Math.abs(adj) < 1) better = tauEst + adj;
+      }
+    }
+    const freq = sr / better;
+    if (!(freq >= fMin * 0.9 && freq <= fMax * 1.1)) return null;
+    return { freq, clarity: 1 - cm[tauEst], tau: better };
+  }
+
+  /* Analysis window length by pitch range: long windows for the bass (A0 period
+     is ~36 ms; 16384 samples = 340-370 ms ~= 9-10 periods of A0), shorter higher up. */
+  function windowFor(freq) { if (freq < 110) return 16384; if (freq < 250) return 8192; if (freq < 1000) return 4096; return 2048; }
+
+  /* ---- Fundamental isolation -------------------------------------------
+     Plain YIN follows the waveform period, which on a stiff piano string is pulled
+     sharp by the stretched upper partials (inharmonicity). To read the FUNDAMENTAL,
+     band-keep only the partial nearest the coarse estimate (0.55..1.5 f0) with a
+     zero-padded FFT filter, then locate that partial's spectral peak precisely. */
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
+    if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) { let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const a = i + k, b = a + len / 2;
+        const tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+        const ncr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = ncr;
+      } }
+  }
+}
+/* Isolate the partial nearest f0 (pass 0.55..1.5 f0) with zero-padded FFT filtering,
+   and resample by 'factor' via spectral interpolation. Returns {y, sr}. */
+function isolateFundamental(x, sr, f0, factor) {
+  const n0 = x.length;
+  let N = 1; while (N < 2 * n0) N <<= 1;
+  const re = new Float64Array(N), im = new Float64Array(N);
+  let mean = 0; for (let i = 0; i < n0; i++) mean += x[i]; mean /= n0;
+  const off = (N - n0) >> 1;
+  for (let i = 0; i < n0; i++) re[off + i] = x[i] - mean;
+  fft(re, im);
+  const df = sr / N, lo = 0.55 * f0 / df, hi = 1.5 * f0 / df, edge = Math.max(1, 0.2 * f0 / df);
+  for (let k = 0; k <= N / 2; k++) {
+    let g = 1;
+    if (k < lo - edge || k > hi + edge) g = 0;
+    else if (k < lo) g = 0.5 - 0.5 * Math.cos(Math.PI * (k - (lo - edge)) / edge);
+    else if (k > hi) g = 0.5 + 0.5 * Math.cos(Math.PI * (k - hi) / edge);
+    re[k] *= g; im[k] *= g;
+    if (k > 0 && k < N / 2) { re[N - k] *= g; im[N - k] *= g; }
+  }
+  let src = re, M = N;
+  if (factor > 1) {
+    M = N * factor;
+    const r2 = new Float64Array(M), i2 = new Float64Array(M);
+    for (let k = 0; k < N / 2; k++) { r2[k] = re[k]; i2[k] = im[k]; }
+    for (let k = 1; k < N / 2; k++) { r2[M - k] = re[N - k]; i2[M - k] = im[N - k]; }
+    r2[N / 2] = re[N / 2] / 2; i2[N / 2] = im[N / 2] / 2;
+    r2[M - N / 2] = r2[N / 2]; i2[M - N / 2] = i2[N / 2];
+    for (let k = 0; k < M; k++) i2[k] = -i2[k];
+    fft(r2, i2);
+    const outLen = n0 * factor, y = new Float64Array(outLen), o2 = off * factor;
+    for (let i = 0; i < outLen; i++) y[i] = r2[o2 + i] / N;
+    return { y, sr: sr * factor };
+  }
+  for (let k = 0; k < N; k++) im[k] = -im[k];
+  fft(re, im);
+  const y = new Float64Array(n0);
+  for (let i = 0; i < n0; i++) y[i] = re[off + i] / N;
+  return { y, sr };
+}
+
+const rmsOf = a => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * a[i]; return Math.sqrt(s / a.length); };
+
+function dftMag2(y, sr, f) {
+  const w = 2 * Math.PI * f / sr; const cw = Math.cos(w), sw = Math.sin(w);
+  let cr = 1, ci = 0, re = 0, im = 0;
+  for (let i = 0; i < y.length; i++) {
+    re += y[i] * cr; im -= y[i] * ci;
+    const nr = cr * cw - ci * sw; ci = cr * sw + ci * cw; cr = nr;
+  }
+  return re * re + im * im;
+}
+/* Peak of the spectrum near f0 with parabolic interpolation (Hann-windowed). */
+function spectralPeak(y, sr, f0) {
+  const N = y.length;
+  const yw = new Float64Array(N);
+  for (let i = 0; i < N; i++) yw[i] = y[i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)));
+  const res = sr / N;                    // bin spacing
+  const step = res / 8;
+  let best = -1, bf = f0;
+  for (let f = f0 * 0.94; f <= f0 * 1.06; f += step) { const m = dftMag2(yw, sr, f); if (m > best) { best = m; bf = f; } }
+  // golden/parabolic refinement on log magnitude
+  let a = bf - step, b = bf + step;
+  for (let it = 0; it < 40; it++) {
+    const m1 = a + (b - a) / 3, m2 = b - (b - a) / 3;
+    if (dftMag2(yw, sr, m1) < dftMag2(yw, sr, m2)) a = m1; else b = m2;
+  }
+  return (a + b) / 2;
+}
+
+
+  function detectPitch(buf, sr, lock) {
+    const L = buf.length;
+    const cLen = Math.min(lock ? 16384 : 8192, L);
+    const opts = lock ? { fMin: lock.fMin, fMax: lock.fMax } : { fMin: 25, fMax: 4600 };
+    const coarse = yinDetect(buf.subarray(L - cLen), sr, opts);
+    if (!coarse) return null;
+    let f0 = coarse.freq;
+    const ratioAt = (f) => {
+      const w = Math.min(windowFor(f), L); const seg = buf.subarray(L - w);
+      const iso = isolateFundamental(seg, sr, f, 1);
+      return { ratio: rmsOf(iso.y) / (rmsOf(seg) + 1e-12), iso, seg };
+    };
+    let info = ratioAt(f0);
+    // octave-down guard: if almost no energy at f0 but plenty at 2*f0, coarse locked an octave low
+    if (info.ratio < 0.05 && f0 * 2 < 4700 && (!lock || f0 * 2 <= lock.fMax * 1.05)) {
+      const up = ratioAt(f0 * 2);
+      if (up.ratio > 0.1) { f0 = f0 * 2; info = up; }
+    }
+    let freq = f0, method = 'coarse';
+    if (info.ratio >= 0.06) {
+      const pk = spectralPeak(info.iso.y, sr, f0);
+      if (Math.abs(1200 * Math.log2(pk / f0)) < 100) { freq = pk; method = 'peak'; }
+    }
+    return { freq, coarse: coarse.freq, clarity: coarse.clarity, ratio: info.ratio, method };
+  }
+
+  return { NOTE_NAMES, MIDI_MIN, MIDI_MAX, noteName, keyNumber, isBlack, etFreq, railsbackCents,
+           targetFreq, centsBetween, nearestMidi, rms, yinDetect, windowFor,
+           isolateFundamental, spectralPeak, detectPitch };
+})();
+
+if (typeof module !== "undefined" && module.exports) module.exports = PT;
+</script>
+
+<script>
+"use strict";
+if (typeof document !== "undefined") (function () {
+  const $ = id => document.getElementById(id);
+  const LS_TUNED = "pianoTuner.tuned.v1", LS_SET = "pianoTuner.settings.v1";
+
+  const state = {
+    a4: 440, curve: "stretch", mode: "auto", lockMidi: 69, sens: 55,
+    tuned: new Set(), running: false, toneOn: false,
+    currentMidi: null, smoothFreq: null, lastGood: 0, hist: [], centsHist: []
+  };
+
+  // restore settings
+  try {
+    const s = JSON.parse(localStorage.getItem(LS_SET) || "{}");
+    if (s.a4 >= 430 && s.a4 <= 450) state.a4 = s.a4;
+    if (s.curve === "et" || s.curve === "stretch") state.curve = s.curve;
+    if (s.mode === "lock" || s.mode === "auto") state.mode = s.mode;
+    if (s.lockMidi >= 21 && s.lockMidi <= 108) state.lockMidi = s.lockMidi;
+    if (typeof s.sens === "number") state.sens = s.sens;
+    const t = JSON.parse(localStorage.getItem(LS_TUNED) || "[]");
+    t.forEach(m => { if (m >= 21 && m <= 108) state.tuned.add(m); });
+  } catch (e) {}
+  function saveSettings() {
+    try { localStorage.setItem(LS_SET, JSON.stringify({ a4: state.a4, curve: state.curve, mode: state.mode, lockMidi: state.lockMidi, sens: state.sens })); } catch (e) {}
+  }
+  function saveTuned() { try { localStorage.setItem(LS_TUNED, JSON.stringify([...state.tuned])); } catch (e) {} }
+
+  /* ---------------- keyboard ---------------- */
+  const kb = $("keyboard");
+  const keyEls = {};
+  (function buildKeyboard() {
+    const whites = [];
+    for (let m = 21; m <= 108; m++) if (!PT.isBlack(m)) whites.push(m);
+    const ww = 100 / whites.length; // percent
+    const whiteIndex = {};
+    whites.forEach((m, i) => {
+      whiteIndex[m] = i;
+      const el = document.createElement("div");
+      el.className = "wk"; el.style.left = (i * ww) + "%"; el.style.width = ww + "%";
+      el.dataset.midi = m;
+      el.innerHTML = '<span class="dot"></span><span class="lbl">' + PT.noteName(m) + '</span>';
+      el.title = PT.noteName(m, true) + " · key #" + PT.keyNumber(m);
+      kb.appendChild(el); keyEls[m] = el;
+    });
+    for (let m = 21; m <= 108; m++) if (PT.isBlack(m)) {
+      const leftWhite = whiteIndex[m - 1];
+      const el = document.createElement("div");
+      el.className = "bk";
+      const bw = ww * 0.62;
+      el.style.left = ((leftWhite + 1) * ww - bw / 2) + "%"; el.style.width = bw + "%";
+      el.dataset.midi = m;
+      el.innerHTML = '<span class="dot"></span><span class="lbl">' + PT.noteName(m) + '</span>';
+      el.title = PT.noteName(m, true) + " · key #" + PT.keyNumber(m);
+      kb.appendChild(el); keyEls[m] = el;
+    }
+    kb.addEventListener("click", e => {
+      const k = e.target.closest("[data-midi]"); if (!k) return;
+      setLock(+k.dataset.midi);
+    });
+    kb.addEventListener("dblclick", e => {
+      const k = e.target.closest("[data-midi]"); if (!k) return;
+      toggleTuned(+k.dataset.midi);
+    });
+  })();
+
+  function refreshKeyboard() {
+    for (let m = 21; m <= 108; m++) {
+      keyEls[m].classList.toggle("tuned", state.tuned.has(m));
+      keyEls[m].classList.toggle("target", state.currentMidi === m);
+    }
+    $("progText").textContent = state.tuned.size + " / 88";
+    $("progBar").style.width = (state.tuned.size / 88 * 100) + "%";
+  }
+
+  function setLock(m) {
+    state.lockMidi = Math.max(21, Math.min(108, m));
+    state.mode = "lock";
+    state.smoothFreq = null; state.hist = [];
+    updateModeUI(); saveSettings();
+    if (state.toneOn) startTone();
+  }
+  function setMode(mode) {
+    state.mode = mode; state.smoothFreq = null; state.hist = [];
+    updateModeUI(); saveSettings();
+    if (state.toneOn) startTone();
+  }
+  function updateModeUI() {
+    $("autoBtn").classList.toggle("on", state.mode === "auto");
+    $("lockBtn").classList.toggle("on", state.mode === "lock");
+    const b = $("modeBadge");
+    if (state.mode === "lock") { b.textContent = "LOCKED TO " + PT.noteName(state.lockMidi, true); b.classList.add("lock"); }
+    else { b.textContent = "AUTO-DETECT"; b.classList.remove("lock"); }
+  }
+  function toggleTuned(m) {
+    if (m == null) return;
+    if (state.tuned.has(m)) state.tuned.delete(m); else state.tuned.add(m);
+    saveTuned(); refreshKeyboard();
+  }
+
+  /* ---------------- audio ---------------- */
+  let audioCtx = null, analyser = null, stream = null, buf = null, micSource = null;
+  let toneOsc = null, toneGain = null;
+
+  /* iOS Safari only lets an AudioContext start from inside a user gesture. Create it and
+     call resume() synchronously in the tap handler, before any await (e.g. getUserMedia),
+     and play a silent buffer to fully unlock audio output. */
+  let unlocked = false;
+  function ensureAudio() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) { try { audioCtx = new AC(); } catch (e) { return null; } }
+    if (audioCtx.state !== "running") { try { audioCtx.resume(); } catch (e) {} }
+    if (!unlocked) {
+      try {
+        const b = audioCtx.createBuffer(1, 1, 22050), s = audioCtx.createBufferSource();
+        s.buffer = b; s.connect(audioCtx.destination); s.start(0); unlocked = true;
+      } catch (e) {}
+    }
+    return audioCtx;
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && audioCtx && audioCtx.state !== "running" && (state.running || state.toneOn)) {
+      try { audioCtx.resume(); } catch (e) {}
+    }
+  });
+
+  async function getMicStream() {
+    try {
+      return await navigator.mediaDevices.getUserMedia({ audio: {
+        echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    } catch (err) {
+      // Safari may reject specific constraints (OverconstrainedError / TypeError); retry plainly
+      if (err && (err.name === "OverconstrainedError" || err.name === "ConstraintNotSatisfiedError" || err.name === "TypeError")) {
+        return await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
+      throw err;
+    }
+  }
+
+  function showMicMsg(html) { const m = $("micMsg"); m.innerHTML = html; m.style.display = "block"; }
+
+  async function startMic() {
+    if (state.running) { stopMic(); return; }
+    ensureAudio();                       // must happen synchronously within the tap
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showMicMsg("<b>Microphone not available.</b> This browser only allows microphone access on <b>http://localhost</b> or <b>https://</b> pages. " +
+        "Run <code>python -m http.server 8000</code> in this folder and open <code>http://localhost:8000/piano-tuner.html</code>.");
+      $("status").textContent = "Microphone unavailable";
+      return;
+    }
+    try {
+      stream = await getMicStream();
+    } catch (err) {
+      showMicMsg("<b>Microphone permission was blocked or no microphone was found</b> (" + (err && err.name || "error") + "). " +
+        "Allow microphone access for this page in the browser's site settings, then press “Start microphone” again. " +
+        "If you opened this file directly, Chrome may block the mic: run <code>python -m http.server 8000</code> in this folder and open <code>http://localhost:8000/piano-tuner.html</code>. " +
+        "On iPhone: open this page in Safari over https, tap “Start microphone” and choose Allow; if it was denied, go to Settings › Apps › Safari › Microphone (or the “aA” menu › Website Settings) and allow it.");
+      $("status").textContent = "Microphone blocked";
+      return;
+    }
+    $("micMsg").style.display = "none";
+    if (!ensureAudio()) {
+      showMicMsg("<b>Web Audio is not supported in this browser.</b>");
+      stream.getTracks().forEach(t => t.stop());
+      return;
+    }
+    if (audioCtx.state === "suspended") { try { await audioCtx.resume(); } catch (e) {} }
+    micSource = audioCtx.createMediaStreamSource(stream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 16384;                 // 16384 samples ≈ 340–370 ms: ~9–10 periods of A0 (27.5 Hz)
+    analyser.smoothingTimeConstant = 0;
+    micSource.connect(analyser);              // not connected to output: no feedback
+    buf = new Float32Array(analyser.fftSize);
+    state.running = true;
+    $("micBtn").textContent = "Stop microphone"; $("micBtn").classList.add("live");
+    $("status").textContent = "Listening… play a note";
+    requestAnimationFrame(loop);
+  }
+  function stopMic() {
+    state.running = false;
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    if (micSource) micSource.disconnect();
+    stream = null; micSource = null;
+    $("micBtn").textContent = "Start microphone"; $("micBtn").classList.remove("live");
+    $("status").textContent = "Microphone stopped";
+    drawMeter(null); updateReadout(null);
+  }
+
+  /* gate threshold in dBFS from sensitivity slider (0..100 -> -30..-75 dB) */
+  function gateDb() { return -30 - (state.sens / 100) * 45; }
+
+  function median(arr) { const a = [...arr].sort((x, y) => x - y); const n = a.length; return n % 2 ? a[(n-1)/2] : (a[n/2-1] + a[n/2]) / 2; }
+
+  let lastDetect = 0;
+  function loop(ts) {
+    if (!state.running) return;
+    requestAnimationFrame(loop);
+    if (ts - lastDetect < 40) { drawTrace(); return; }   // ~25 analyses / s
+    lastDetect = ts;
+    analyser.getFloatTimeDomainData(buf);
+    const sr = audioCtx.sampleRate;
+
+    // level: use most recent 2048 samples
+    const recent = buf.subarray(buf.length - 2048);
+    const level = PT.rms(recent);
+    const db = 20 * Math.log10(level + 1e-12);
+    updateLevel(db);
+    const gate = gateDb();
+    const fullLevel = PT.rms(buf);
+    const fullDb = 20 * Math.log10(fullLevel + 1e-12);
+
+    let result = null;
+    if (fullDb > gate - 6 && db > gate - 12) {
+      if (state.mode === "lock") {
+        const tf = PT.targetFreq(state.lockMidi, state.a4, state.curve);
+        // search ± ~5.5 semitones around the locked key so overtones/other strings don't pull the reading
+        result = PT.detectPitch(buf, sr, { fMin: tf * Math.pow(2, -5.5/12), fMax: tf * Math.pow(2, 5.5/12) });
+        if (result && Math.abs(PT.centsBetween(result.freq, tf)) > 560) result = null;
+      } else {
+        result = PT.detectPitch(buf, sr, null);
+      }
+      if (result && result.clarity < 0.5) result = null;
+    }
+
+    const now = performance.now();
+    if (result) {
+      state.hist.push(result.freq);
+      if (state.hist.length > 5) state.hist.shift();
+      const med = median(state.hist);
+      if (state.smoothFreq == null || Math.abs(PT.centsBetween(med, state.smoothFreq)) > 60) state.smoothFreq = med;
+      else state.smoothFreq = state.smoothFreq * 0.7 + med * 0.3;   // gentle smoothing
+      state.lastGood = now;
+    } else if (now - state.lastGood > 700) {
+      state.smoothFreq = null; state.hist = [];
+    }
+
+    if (state.smoothFreq != null) {
+      const f = state.smoothFreq;
+      const midi = state.mode === "lock" ? state.lockMidi : PT.nearestMidi(f, state.a4, state.curve);
+      state.currentMidi = midi;
+      const target = PT.targetFreq(midi, state.a4, state.curve);
+      const cents = PT.centsBetween(f, target);
+      updateReadout({ midi, f, target, cents, held: !result });
+      drawMeter(cents);
+      state.centsHist.push(Math.max(-50, Math.min(50, cents)));
+    } else {
+      if (state.mode === "lock") state.currentMidi = state.lockMidi; else state.currentMidi = null;
+      updateReadout(null);
+      drawMeter(null);
+      state.centsHist.push(null);
+    }
+    if (state.centsHist.length > 240) state.centsHist.shift();
+    refreshKeyboard();
+    drawTrace();
+  }
+
+  function fmtCents(c) { const v = Math.abs(c) < 0.05 ? 0 : c; return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1) + " ¢"; }
+  function zoneColor(c) { const a = Math.abs(c); return a <= 2 ? "#2fd36b" : a <= 10 ? "#f5b731" : "#ef4b4b"; }
+
+  function updateReadout(r) {
+    if (!r) {
+      if (state.mode === "lock") {
+        const m = state.lockMidi;
+        $("noteName").innerHTML = noteHTML(m);
+        $("keyNum").textContent = "key #" + PT.keyNumber(m);
+        $("tgtHz").textContent = PT.targetFreq(m, state.a4, state.curve).toFixed(2) + " Hz";
+        showStretch(m);
+      } else {
+        $("noteName").textContent = "—"; $("keyNum").innerHTML = "&nbsp;";
+        $("tgtHz").textContent = "—"; $("stretchVal").textContent = "—";
+      }
+      $("detHz").textContent = "—"; $("centsVal").textContent = "— ¢"; $("centsVal").style.color = "";
+      if (state.running) $("status").textContent = "Listening… play a note";
+      return;
+    }
+    $("noteName").innerHTML = noteHTML(r.midi);
+    $("keyNum").textContent = "key #" + PT.keyNumber(r.midi);
+    $("detHz").textContent = r.f.toFixed(2) + " Hz";
+    $("tgtHz").textContent = r.target.toFixed(2) + " Hz";
+    showStretch(r.midi);
+    $("centsVal").textContent = fmtCents(r.cents);
+    $("centsVal").style.color = zoneColor(r.cents);
+    const a = Math.abs(r.cents);
+    const st = $("status");
+    if (a <= 2) { st.textContent = "✓ In tune"; st.style.color = "#2fd36b"; }
+    else if (r.cents > 0) { st.textContent = "Sharp ↓ tune down" + (a > 10 ? " (a lot)" : ""); st.style.color = a <= 10 ? "#f5b731" : "#ef4b4b"; }
+    else { st.textContent = "Flat ↑ tune up" + (a > 10 ? " (a lot)" : ""); st.style.color = a <= 10 ? "#f5b731" : "#ef4b4b"; }
+    if (r.held) st.style.opacity = .6; else st.style.opacity = 1;
+  }
+  function noteHTML(m) {
+    const n = PT.NOTE_NAMES[m % 12];
+    return n.replace("♯", "<span style='font-size:.55em;vertical-align:.5em'>♯</span>") + "<sup>" + (Math.floor(m / 12) - 1) + "</sup>";
+  }
+  function showStretch(m) {
+    const c = PT.railsbackCents(m);
+    $("stretchVal").textContent = state.curve === "stretch" ? fmtCents(c) : "0.0 ¢";
+  }
+
+  function updateLevel(db) {
+    const pct = Math.max(0, Math.min(100, (db + 90) / 90 * 100));
+    $("level").style.width = pct + "%";
+    $("levelDb").textContent = (db < -89 ? "−∞" : db.toFixed(0)) + " dB";
+    const g = gateDb();
+    $("gateMark").style.left = Math.max(0, Math.min(100, (g + 90) / 90 * 100)) + "%";
+  }
+
+  /* ---------------- meter ---------------- */
+  const meter = $("meter"), mctx = meter.getContext("2d");
+  let needle = 0, needleTarget = null;
+  function fitCanvas(c) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = c.clientWidth, h = c.clientHeight;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const ctx = c.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+  function drawMeter(cents) {
+    needleTarget = cents;
+    needle += ((cents == null ? 0 : Math.max(-50, Math.min(50, cents))) - needle) * 0.35;
+    const { ctx, w, h } = fitCanvas(meter);
+    ctx.clearRect(0, 0, w, h);
+    const cx = w / 2, cy = h * 1.55, R = h * 1.25;
+    const ang = c => (-90 + c / 50 * 60) * Math.PI / 180; // -50..50 -> -150..-30 deg
+    // colored arc zones
+    const zones = [[-50, -10, "#ef4b4b"], [-10, -2, "#f5b731"], [-2, 2, "#2fd36b"], [2, 10, "#f5b731"], [10, 50, "#ef4b4b"]];
+    ctx.lineWidth = 16;
+    for (const [a, b, col] of zones) {
+      ctx.beginPath(); ctx.strokeStyle = col; ctx.globalAlpha = cents == null ? 0.35 : 0.9;
+      ctx.arc(cx, cy, R, ang(a) , ang(b)); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    // ticks
+    ctx.fillStyle = "#c9d1dc"; ctx.strokeStyle = "#c9d1dc"; ctx.font = "12px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (let c = -50; c <= 50; c += 5) {
+      const a = ang(c), big = c % 10 === 0;
+      const r1 = R + 10, r2 = R + (big ? 22 : 16);
+      ctx.lineWidth = big ? 2 : 1;
+      ctx.beginPath(); ctx.moveTo(cx + r1 * Math.cos(a), cy + r1 * Math.sin(a)); ctx.lineTo(cx + r2 * Math.cos(a), cy + r2 * Math.sin(a)); ctx.stroke();
+      if (big) { const r3 = R + 34; ctx.fillText((c > 0 ? "+" : c < 0 ? "−" : "") + Math.abs(c), cx + r3 * Math.cos(a), cy + r3 * Math.sin(a)); }
+    }
+    ctx.fillStyle = "#9aa4b5"; ctx.fillText("FLAT", cx - R * 0.62, h - 12); ctx.fillText("SHARP", cx + R * 0.62, h - 12);
+    // needle
+    const a = ang(needle);
+    ctx.strokeStyle = cents == null ? "#556070" : "#ffffff"; ctx.lineWidth = 4; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + (R - 4) * Math.cos(a), cy + (R - 4) * Math.sin(a)); ctx.stroke();
+    ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.fill();
+  }
+
+  const trace = $("trace");
+  function drawTrace() {
+    const { ctx, w, h } = fitCanvas(trace);
+    ctx.clearRect(0, 0, w, h);
+    const y = c => h / 2 - (c / 50) * (h / 2 - 4);
+    // zone bands
+    ctx.fillStyle = "rgba(47,211,107,.13)"; ctx.fillRect(0, y(2), w, y(-2) - y(2));
+    ctx.strokeStyle = "#2b3240"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, y(0)); ctx.lineTo(w, y(0)); ctx.stroke();
+    ctx.fillStyle = "#6b7686"; ctx.font = "10px system-ui, sans-serif"; ctx.textAlign = "left";
+    ctx.fillText("+50¢", 4, 10); ctx.fillText("−50¢", 4, h - 4); ctx.fillText("pitch stability", w - 80, 10);
+    const n = state.centsHist.length; if (n < 2) return;
+    ctx.lineWidth = 2; ctx.beginPath();
+    let pen = false;
+    for (let i = 0; i < n; i++) {
+      const c = state.centsHist[i];
+      const x = w - (n - 1 - i) * (w / 240);
+      if (c == null) { pen = false; continue; }
+      if (!pen) { ctx.moveTo(x, y(c)); pen = true; } else ctx.lineTo(x, y(c));
+    }
+    const last = [...state.centsHist].reverse().find(v => v != null);
+    ctx.strokeStyle = last == null ? "#556070" : zoneColor(last);
+    ctx.stroke();
+  }
+
+  /* ---------------- reference tone ---------------- */
+  function startTone() {
+    if (!ensureAudio()) return;          // created/resumed synchronously within the tap
+    stopTone(true);
+    const m = state.mode === "lock" ? state.lockMidi : (state.currentMidi ?? 69);
+    const f = PT.targetFreq(m, state.a4, state.curve);
+    toneOsc = audioCtx.createOscillator(); toneGain = audioCtx.createGain();
+    toneOsc.type = "sine"; toneOsc.frequency.value = f;
+    toneGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+    toneGain.gain.exponentialRampToValueAtTime(0.25, audioCtx.currentTime + 0.05);
+    toneOsc.connect(toneGain).connect(audioCtx.destination);
+    toneOsc.start();
+    state.toneOn = true;
+    $("toneBtn").textContent = "■ Stop tone (" + PT.noteName(m, true) + " " + f.toFixed(2) + " Hz)";
+    $("toneBtn").classList.add("on");
+  }
+  function stopTone(keepFlag) {
+    if (toneOsc) {
+      try { toneGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.02); toneOsc.stop(audioCtx.currentTime + 0.1); } catch (e) {}
+      toneOsc = null;
+    }
+    if (!keepFlag) {
+      state.toneOn = false;
+      $("toneBtn").textContent = "▶ Reference tone"; $("toneBtn").classList.remove("on");
+    }
+  }
+
+  /* ---------------- events ---------------- */
+  $("micBtn").onclick = startMic;
+  $("autoBtn").onclick = () => setMode("auto");
+  $("lockBtn").onclick = () => setLock(state.currentMidi ?? state.lockMidi);
+  $("toneBtn").onclick = () => state.toneOn ? stopTone(false) : startTone();
+  $("markBtn").onclick = $("markBtn2").onclick = () => toggleTuned(state.mode === "lock" ? state.lockMidi : state.currentMidi);
+  $("resetBtn").onclick = () => { if (state.tuned.size === 0 || confirm("Clear all tuned marks?")) { state.tuned.clear(); saveTuned(); refreshKeyboard(); } };
+  $("curveSel").onchange = e => { state.curve = e.target.value; saveSettings(); if (state.toneOn) startTone(); if (!state.running) updateReadout(null); };
+  $("a4").onchange = e => {
+    let v = parseFloat(e.target.value); if (!(v >= 430 && v <= 450)) v = 440;
+    state.a4 = v; e.target.value = v.toFixed(1); saveSettings(); if (state.toneOn) startTone(); if (!state.running) updateReadout(null);
+  };
+  $("sens").oninput = e => { state.sens = +e.target.value; saveSettings(); updateLevel(-90); };
+  document.addEventListener("keydown", e => {
+    if (e.target.matches("input, select, textarea")) return;
+    const step = e.shiftKey ? 12 : 1;
+    if (e.key === "ArrowRight") { e.preventDefault(); setLock((state.mode === "lock" ? state.lockMidi : (state.currentMidi ?? state.lockMidi)) + step); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); setLock((state.mode === "lock" ? state.lockMidi : (state.currentMidi ?? state.lockMidi)) - step); }
+    else if (e.key === "l" || e.key === "L") { state.mode === "lock" ? setMode("auto") : setLock(state.currentMidi ?? state.lockMidi); }
+    else if (e.key === "m" || e.key === "M") { toggleTuned(state.mode === "lock" ? state.lockMidi : state.currentMidi); }
+    else if (e.key === "t" || e.key === "T") { state.toneOn ? stopTone(false) : startTone(); }
+  });
+  window.addEventListener("resize", () => { drawMeter(needleTarget); drawTrace(); });
+
+  /* ---------------- init ---------------- */
+  $("curveSel").value = state.curve; $("a4").value = state.a4.toFixed(1); $("sens").value = state.sens;
+  if (state.mode === "lock") state.currentMidi = state.lockMidi;
+  updateModeUI(); refreshKeyboard(); updateReadout(null); updateLevel(-90);
+  drawMeter(null); drawTrace();
+})();
+</script>
+</body>
+</html>
